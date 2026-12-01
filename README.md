@@ -5,8 +5,14 @@ This repository currently holds one SwiftPM package:
 
 - **`DeskRaidInputKit`** — the code that reads keys and pointer input (`KeyLabel`,
   `SyntheticInput`, `GestureCounter`, and the listen-only CGEvent tap capture). It is
-  the boundary the privacy review checks: the game never receives *which* letter was
-  pressed; keys reach it only as per-key counts in delayed batches.
+  the boundary the privacy review checks.
+
+  **Target state of the milestone** (tracked in `deskraidhq/bossrush`, milestone *Input
+  privacy: public input core*): the game never receives *which* letter was pressed; keys
+  reach it only as per-key counts in delayed batches. **That is not what this package
+  does yet.** Today it hands the app an `NSEvent` per press (`KeyboardMonitoring.onKey`)
+  and the app turns it into a key label itself, exactly as before the package existed.
+  The reduced stroke type and the anonymiser land in later layers.
 
 ## Build and test
 
