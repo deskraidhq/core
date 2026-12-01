@@ -1,0 +1,7 @@
+[tasks.build]
+description = "Build the DeskRaidInputKit package"
+run = "swift build"
+
+[tasks.test]
+description = "Run the package tests"
+run = "swift test"
