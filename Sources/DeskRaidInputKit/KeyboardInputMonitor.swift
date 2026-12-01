@@ -3,10 +3,11 @@ import CoreGraphics
 
 @MainActor
 public protocol KeyboardMonitoring: AnyObject {
-    var onKey: ((NSEvent) -> Void)? { get set }
-    var onClick: ((NSEvent) -> Void)? { get set }
-    /// One trackpad gesture or scroll outside the app, counted once; the flag tells software-posted ones.
-    var onGesture: ((_ synthetic: Bool) -> Void)? { get set }
+    var onKey: ((InputStroke) -> Void)? { get set }
+    var onClick: ((InputStroke) -> Void)? { get set }
+    /// One trackpad gesture or scroll outside the app, counted once; the stroke's
+    /// `isSynthetic` flags software-posted ones.
+    var onGesture: ((InputStroke) -> Void)? { get set }
     var isRunning: Bool { get }
     func start() -> Bool
     func stop()
@@ -26,9 +27,9 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
         if let gestureSource { CFRunLoopSourceInvalidate(gestureSource) }
     }
     public init() {}
-    public var onKey: ((NSEvent) -> Void)?
-    public var onClick: ((NSEvent) -> Void)?
-    public var onGesture: ((_ synthetic: Bool) -> Void)?
+    public var onKey: ((InputStroke) -> Void)?
+    public var onClick: ((InputStroke) -> Void)?
+    public var onGesture: ((InputStroke) -> Void)?
     public var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
     public static func shouldHandleGlobally(targetPID: Int64, ownPID: Int64, appIsActive: Bool) -> Bool {
@@ -84,12 +85,12 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
                     case .keyDown, .flagsChanged:
                         if KeyboardInputMonitor.shouldHandleGlobally(targetPID: targetPID, ownPID: ownPID,
                                                                      appIsActive: NSApp?.isActive ?? false),
-                           let key = NSEvent(cgEvent: event) { monitor.onKey?(key) }
+                           let key = NSEvent(cgEvent: event), let stroke = InputStroke(event: key) { monitor.onKey?(stroke) }
                     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
                         if KeyboardInputMonitor.shouldHandleClickGlobally(
                                targetPID: targetPID, ownPID: ownPID,
                                overOwnWindow: KeyboardInputMonitor.ownWindow(at: event.location)),
-                           let click = NSEvent(cgEvent: event) { monitor.onClick?(click) }
+                           let click = NSEvent(cgEvent: event), let stroke = InputStroke(event: click) { monitor.onClick?(stroke) }
                     default: break
                     }
                 }
@@ -167,7 +168,13 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
               KeyboardInputMonitor.shouldHandleClickGlobally(targetPID: event.getIntegerValueField(.eventTargetUnixProcessID),
                                                              ownPID: ownPID, overOwnWindow: KeyboardInputMonitor.ownWindow(at: event.location))
         else { return }
-        onGesture?(SyntheticInput.isSynthetic(sourcePID: event.getIntegerValueField(.eventSourceUnixProcessID)))
+        let kind: InputStroke.GestureKind
+        switch input {
+        case .scroll(let phase, let momentum): kind = .scroll(phase: phase, momentum: momentum)
+        case .gesture: kind = .discrete
+        }
+        let synthetic = SyntheticInput.isSynthetic(sourcePID: event.getIntegerValueField(.eventSourceUnixProcessID))
+        onGesture?(InputStroke.gesture(kind, synthetic: synthetic, timestamp: ProcessInfo.processInfo.systemUptime))
     }
 
     public func stop() {
