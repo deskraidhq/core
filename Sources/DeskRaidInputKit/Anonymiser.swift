@@ -1,0 +1,169 @@
+import Foundation
+
+/// Collapses the label of a keystroke, so nothing downstream can read which letter was pressed.
+///
+/// One function, `anonymise(_:)`, maps an `InputStroke` to an `InputStroke` and rewrites `label`
+/// only: kind, modifiers, repeat, synthetic and timestamp are carried through untouched, so every
+/// derived flag (`isShortcut`, `isWritingPress`) keeps the meaning #58 gave it, and a consumer can
+/// count writing presses on the stroke it got from the tap.
+///
+/// The contract:
+/// * a letter becomes its block's representative for its `LetterGroup`;
+/// * digits become `"1"`, printable ASCII that is not a letter becomes `"."`, and any other
+///   printable becomes `"altro"` — the game's `.digits` and `.punctuation` conditions still match
+///   the strokes they matched before;
+/// * Space, Return, Tab, Delete, Esc, the arrows, the navigation keys, the F-keys and the modifier
+///   keys pass through untouched: the game reads them by name and none of them is a letter;
+/// * a letter held with Command or Control passes through as itself — the game's only
+///   letter-literal conditions are those chords (⌘Z, ⌃W …). Option and Shift do not exempt, so ⌥E
+///   and ⇧E stay anonymous.
+///
+/// One instance per input stream: the block counter is state. A stroke that is not an anonymisable
+/// letter (a click, a gesture, a digit, an exempt chord) leaves the block untouched, because a
+/// block exists to hold one representative per group and only letters have one.
+public nonisolated struct Anonymiser {
+
+    /// Letter strokes per block, a block being the unit one representative mapping covers.
+    ///
+    /// The length is a free choice — the rule only says the mapping changes when a block
+    /// completes — and 64 is short on purpose. The mapping is the only thread tying a
+    /// representative back to a letter, and a window of collapsed text is what a solver scores
+    /// against English: a few dozen letters of it is comfortable for an n-gram attack, a handful
+    /// is not. Shorter costs nothing, because a reshuffle is 11 weighted draws and no game rule
+    /// reads a representative as anything but its group. At an ordinary typing speed a block
+    /// turns over about every 20 seconds.
+    public static let blockLength = 64
+
+    /// The label a digit is shown as.
+    public static let digitLabel = "1"
+    /// The label printable ASCII punctuation and symbols are shown as.
+    public static let punctuationLabel = "."
+    /// The label every other printable is shown as — accented letters, currency signs, scripts
+    /// outside ASCII. All letters, so `WritingPress` still counts it.
+    public static let otherLabel = "altro"
+
+    /// The labels that name a key rather than a character, exactly as `KeyLabel.name(for:)`
+    /// writes them: passed through untouched.
+    public static let exemptLabels: Set<String> = {
+        var names: Set<String> = [
+            "Space", "Return", "Tab", "Delete", "Esc", "Del →",
+            "←", "→", "↓", "↑", "Home", "End", "Page ↑", "Page ↓",
+            "Caps Lock", "Fn", "Control", "Option", "Command", "Shift"
+        ]
+        for index in 1...35 { names.insert("F\(index)") }
+        return names
+    }()
+
+    /// English letter frequency in percent (Norvig's counts over the Google Books corpus). A
+    /// block's representative for each group is drawn in proportion to these, so the collapsed
+    /// text keeps the shape of typed English inside every group instead of looking uniform. The
+    /// table is fixed: nothing about the player's typing ever feeds the draw.
+    static let englishShares: [Character: Double] = [
+        "A": 8.167, "B": 1.492, "C": 2.782, "D": 4.253, "E": 12.702, "F": 2.228,
+        "G": 2.015, "H": 6.094, "I": 6.966, "J": 0.153, "K": 0.772, "L": 4.025,
+        "M": 2.406, "N": 6.749, "O": 7.507, "P": 1.929, "Q": 0.095, "R": 5.987,
+        "S": 6.327, "T": 9.056, "U": 2.758, "V": 0.978, "W": 2.360, "X": 0.150,
+        "Y": 1.974, "Z": 0.074
+    ]
+
+    /// The block the mapping belongs to; 1 for the block drawn at construction.
+    public private(set) var blockNumber = 1
+    /// Letters anonymised in the current block, `1...blockLength` after each letter stroke and `0`
+    /// before the block's first one.
+    public private(set) var lettersInBlock = 0
+
+    private var representatives: [LetterGroup: Character]
+    private let random: () -> Double
+
+    /// The live anonymiser: the system RNG, so a block's mapping cannot be predicted outside the
+    /// process.
+    public init() {
+        self.init(random: { Double.random(in: 0..<1) })
+    }
+
+    /// The same anonymiser over an injected source of uniform `0..<1` draws, so a run is
+    /// reproducible; tests use a seeded generator, production uses `init()`.
+    public init(random: @escaping () -> Double) {
+        self.random = random
+        self.representatives = Anonymiser.draw(using: random)
+    }
+
+    /// The letter `group` is shown as during the current block. Every group is drawn at
+    /// construction and on every reshuffle, so the mapping is total; the fallback is the group's
+    /// first letter, still a member of the group and so still anonymous.
+    public func representative(for group: LetterGroup) -> Character {
+        representatives[group] ?? group.letters[0]
+    }
+
+    /// The one reduction: `stroke` with its `label` replaced, or `stroke` itself when its label is
+    /// exempt or there is nothing to rewrite.
+    public mutating func anonymise(_ stroke: InputStroke) -> InputStroke {
+        guard stroke.kind == .keyDown, let label = stroke.label else { return stroke }
+
+        if let group = Self.group(of: label) {
+            guard stroke.modifiers.intersection([.command, .control]).isEmpty else { return stroke }
+            if lettersInBlock >= Anonymiser.blockLength { reshuffle() }
+            lettersInBlock += 1
+            return rewritten(stroke, to: String(representative(for: group)))
+        }
+
+        guard let replacement = Anonymiser.fixedLabel(for: label) else { return stroke }
+        return rewritten(stroke, to: replacement)
+    }
+
+    private func rewritten(_ stroke: InputStroke, to label: String) -> InputStroke {
+        var anonymised = stroke
+        anonymised.label = label
+        return anonymised
+    }
+
+    private mutating func reshuffle() {
+        representatives = Anonymiser.draw(using: random)
+        blockNumber += 1
+        lettersInBlock = 0
+    }
+
+    /// The group of the ASCII letter `label` names, or `nil` — a key name, a digit, punctuation,
+    /// or a character outside ASCII (including a case mapping longer than one letter, ß → SS).
+    private static func group(of label: String) -> LetterGroup? {
+        guard label.count == 1, let letter = label.first, letter.unicodeScalars.count == 1,
+              letter.isASCII, let group = LetterGroup(letter: letter) else { return nil }
+        return group
+    }
+
+    /// `nil` for a key the game reads by name (it passes through), otherwise the label that
+    /// replaces it. Letters are handled before this, so a single printable ASCII character left
+    /// here is punctuation or a symbol; anything longer or non-ASCII is "other printable".
+    private static func fixedLabel(for label: String) -> String? {
+        if exemptLabels.contains(label) { return nil }
+        let scalars = label.unicodeScalars
+        guard scalars.count == 1, let scalar = scalars.first, scalar.isASCII, scalar.value > 0x20 else {
+            return otherLabel
+        }
+        return (0x30...0x39).contains(scalar.value) ? digitLabel : punctuationLabel
+    }
+
+    /// One weighted draw per group: the block's mapping.
+    private static func draw(using random: () -> Double) -> [LetterGroup: Character] {
+        var drawn: [LetterGroup: Character] = [:]
+        for group in LetterGroup.allCases {
+            let letters = group.letters
+            var point = random() * letters.reduce(0.0) { $0 + share(of: $1) }
+            var chosen = letters[letters.count - 1]
+            for letter in letters {
+                point -= share(of: letter)
+                if point < 0 {
+                    chosen = letter
+                    break
+                }
+            }
+            drawn[group] = chosen
+        }
+        return drawn
+    }
+
+    /// Every letter of every group has a share; the tests hold the table to that.
+    private static func share(of letter: Character) -> Double {
+        englishShares[letter] ?? 0
+    }
+}
