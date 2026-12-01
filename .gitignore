@@ -1,0 +1,42 @@
+# macOS
+.DS_Store
+
+# Xcode and Swift build output
+build/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.app
+*.dSYM/
+*.xcarchive
+
+# Local distributable packages (releases are built in CI)
+dist/
+*.dmg
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+mise.local.toml
+mise.*.local.toml
+
+# Signing material never enters the repo
+*.p12
+*.cer
+*.provisionprofile
+*.mobileprovision
+*.p8
+AuthKey_*.p8
+.secrets/
+
+# Local agent tooling
+.agents/
+.claude/
+.pi/
+
+# Scratch
+tmp/
