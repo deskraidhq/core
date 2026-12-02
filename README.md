@@ -35,6 +35,45 @@ cross-process code inspection to a sandboxed process (both `SecCode` attribute l
 is denied), and the application group is not a signature-gated secret. The boundary is the sandbox and the entitlement
 set, and what a caller can obtain is reduced data.
 
+## What this does not protect
+
+Saying plainly what a privacy claim does not cover is what makes the rest of it worth reading. Every limit below is
+a chosen trade-off, not an oversight.
+
+- **Timing between keys.** The helper does not delay or reorder events, so the game learns *when* you typed even
+  though it cannot learn *which* letter. Held pauses, typing speed and conversation breaks are visible.
+- **Word lengths.** Space and Return are passed through unchanged, because the game reads them by name. A sequence of
+  anonymised letters ending at Space therefore preserves word lengths and line structure.
+- **Counts per group per block.** A block reports how many letters came from each group — that is what lets per-key
+  totals survive — so the *distribution across the 11 groups* is visible, never the letters inside a group.
+- **DeskRaid's own windows.** The helper ignores input aimed at the game's own windows (so clicking the game does not
+  strike). It has to identify those windows to do it, which means it knows they exist.
+- **The migration exception.** If the app ships the silent "letters on" migration for existing players, those installs
+  start with real letters until the player turns the switch off. That is a one-release exception, and it is written
+  down here so it cannot quietly become permanent.
+- **Process trust.** The helper cannot verify the signature of the process it is talking to: macOS refuses
+  cross-process code inspection to a sandboxed process (both `SecCode` attribute lookups answer `100001`, and
+  `proc_pidpath` is denied). The boundary is the sandbox plus this repository's entitlements, which is why the
+  entitlements are checked in CI rather than trusted.
+
+Nothing here is a promise about the binary. The model-checked spec (`spec/InputPrivacy.tla`) describes the design;
+the entitlements gate and this source describe what ships.
+
+## How to verify a build
+
+```sh
+git clone https://github.com/deskraidhq/core && cd core
+swift test                       # the package and the helper's rules
+Scripts/build-helper-bundle.sh   # assembles and signs Dist/DeskRaidHelper.app
+Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app   # must allow the sandbox and this group only
+shasum -a 256 DeskRaidHelper-*.zip   # compare with the .sha256 published beside it
+mise run spec:input              # TLC over the design, including five deliberately broken variants
+```
+
+For a released helper, `codesign -dvvv` should show the DeskRaid team, `codesign -d --entitlements -` should show
+`app-sandbox` and one application group and nothing else, and the SHA-256 of the downloaded zip should match the
+`.sha256` published beside it.
+
 ## Build and test
 
 ```sh
