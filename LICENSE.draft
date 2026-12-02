@@ -1,0 +1,35 @@
+DESKRAID INPUT CORE — SOURCE-AVAILABLE LICENCE, VERIFICATION ONLY
+DRAFT — not yet in force. Rename to LICENSE to put it in force.
+
+Copyright (c) 2026 DeskRaid. All rights reserved.
+
+This software is published so that anyone can READ IT, BUILD IT, and CHECK IT. That is
+the whole point of it: the code that reads keystrokes on a player's Mac should be
+inspectable by the people who decide whether that software is acceptable on their
+machines, including their security teams and their IT departments.
+
+What you MAY do without asking:
+
+  1. Read, audit and quote this source, and describe what it does.
+  2. Build it, unmodified or modified, for the purpose of verification, testing,
+     research, or deciding whether to trust it.
+  3. Share this unmodified source, with this licence attached.
+  4. Run it as part of the DeskRaid application distributed by us.
+
+What you may NOT do without written permission:
+
+  1. Redistribute it, or a modified version of it, as a product or as part of a
+     product other than DeskRaid, whether paid or free.
+  2. Use the DeskRaid or Wizard Fuel names, logos or iconography in a way that
+     suggests endorsement.
+  3. Re-license it, or strip or alter this licence text.
+
+NO WARRANTY. This software is provided as is, with no warranty of any kind, express or
+implied, including fitness for a particular purpose. The authors are not liable for any
+damage arising from its use.
+
+THIS IS NOT OPEN SOURCE. It is source-available under terms that permit verification and
+forbid redistribution. Calling it "open source" is wrong, and the project does not.
+
+If you need a different grant — for instance to ship it inside another product, or to
+fork it for a distribution — that is a conversation, not a technicality: ask.
