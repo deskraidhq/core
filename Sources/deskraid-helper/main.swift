@@ -44,7 +44,7 @@ note("deskraid-helper \(session.version) listening on \(channel.socketPath)")
 
 if capture {
     let granted = HelperCapture.requestGrant()
-    note("capture: Input Monitoring grant \(granted ? "reported granted" : "not granted yet; grant DeskRaidHelper in System Settings › Privacy & Security › Input Monitoring and relaunch")")
+    note("capture: Input Monitoring grant \(granted ? "reported granted" : "not granted yet; grant DeskRaidHelper in System Settings › Privacy & Security › Input Monitoring")")
     // `main.swift`'s top-level code runs on the main thread, which is where a CGEvent tap installs
     // its run-loop sources and where the monitor must be built.
     let running = MainActor.assumeIsolated {
@@ -54,6 +54,19 @@ if capture {
     note(running
          ? "capture: tap running"
          : "capture: no Input Monitoring grant for this bundle (CGPreflightListenEventAccess) — serving the channel only")
+    if !running {
+        // The player grants the helper while it runs (onboarding sends them to System Settings), and
+        // the preflight turns true in-process. Retry until it does and tell every client, so the
+        // grant takes effect without anyone relaunching anything.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { timer in
+            let started = MainActor.assumeIsolated { HelperCapture.start(session: session, channel: channel) }
+            guard started else { return }
+            timer.invalidate()
+            session.setTapRunning(true)
+            channel.broadcastStatus()
+            note("capture: grant arrived, tap running")
+        }
+    }
 } else {
     note("capture: off; pass --capture to install the tap (it needs the bundle's Input Monitoring grant)")
 }
