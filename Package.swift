@@ -13,7 +13,8 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .library(name: "DeskRaidInputKit", targets: ["DeskRaidInputKit"])
+        .library(name: "DeskRaidInputKit", targets: ["DeskRaidInputKit"]),
+        .library(name: "DeskRaidHelperCore", targets: ["DeskRaidHelperCore"])
     ],
     targets: [
         .target(
@@ -23,9 +24,25 @@ let package = Package(
                 .defaultIsolation(MainActor.self)
             ]
         ),
+        .target(
+            name: "DeskRaidHelperCore",
+            dependencies: ["DeskRaidInputKit"],
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+                .defaultIsolation(MainActor.self)
+            ]
+        ),
         .testTarget(
             name: "DeskRaidInputKitTests",
             dependencies: ["DeskRaidInputKit"],
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+                .defaultIsolation(MainActor.self)
+            ]
+        ),
+        .testTarget(
+            name: "DeskRaidHelperCoreTests",
+            dependencies: ["DeskRaidHelperCore", "DeskRaidInputKit"],
             swiftSettings: [
                 .swiftLanguageMode(.v5),
                 .defaultIsolation(MainActor.self)

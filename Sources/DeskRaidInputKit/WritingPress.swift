@@ -19,9 +19,25 @@ public nonisolated enum WritingPress {
     }()
 
     public static func counts(_ stroke: InputStroke) -> Bool {
-        guard stroke.kind == .keyDown, !stroke.isRepeat,
-              stroke.modifiers.intersection([.command, .control]).isEmpty,
-              let label = stroke.label else { return false }
+        counts(kind: stroke.kind, label: stroke.label,
+               modifiers: stroke.modifiers, isRepeat: stroke.isRepeat)
+    }
+
+    /// The same verdict for the stroke the tap produced, before an `Anonymiser` may replace its
+    /// label. The helper counts a press while it is still a `RawStroke`, so the verdict cannot
+    /// move when the label becomes a representative, a mask or an exempt chord.
+    public static func counts(_ stroke: RawStroke) -> Bool {
+        counts(kind: stroke.kind, label: stroke.label,
+               modifiers: stroke.modifiers, isRepeat: stroke.isRepeat)
+    }
+
+    /// The one predicate behind both entry points: they carry the same fields and differ only in
+    /// the label's type.
+    private static func counts(kind: InputStroke.Kind, label: String?,
+                               modifiers: InputStroke.Modifiers, isRepeat: Bool) -> Bool {
+        guard kind == .keyDown, !isRepeat,
+              modifiers.intersection([.command, .control]).isEmpty,
+              let label else { return false }
         if label == "Space" { return true }
         guard !nonWriting.contains(label) else { return false }
         // Classify the uppercased label's scalars: case mapping stays within
