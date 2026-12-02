@@ -29,7 +29,7 @@ env:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26   # Swift 6.2; the package declares tools 6.2 and macos-15 ships 6.1
     timeout-minutes: 30
     environment: helper-release
     steps:
