@@ -22,15 +22,7 @@ func note(_ line: String) {
 let arguments = Set(CommandLine.arguments.dropFirst())
 let capture = !arguments.contains("--no-capture")
 
-let session = HelperSession(
-    ownWindows: HelperCapture.ownWindowNumbers,
-    onConsentRequired: {
-        // The helper decides *when* consent is due — a genuine off → on of the letter setting, once,
-        // never on launch (that rule is `ModeMachine`'s and is tested). The prompt itself is the
-        // app's surface, because the app holds the switch the player touched and the helper is
-        // `LSUIElement` with no window of its own; this line is the helper's record of asking.
-        note("consent: the app turned letters on — one prompt is due for this transition")
-    })
+let session = HelperSession(ownWindows: HelperCapture.ownWindowNumbers)
 
 let channel: HelperChannel
 do {

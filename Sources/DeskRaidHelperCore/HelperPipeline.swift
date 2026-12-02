@@ -54,16 +54,19 @@ public nonisolated struct HelperPipeline {
     /// The list in force: the managed list when one is forced, otherwise the player's own.
     public var pausedApps: PauseList { playerPauseList.replacing(with: managedKeys.pausedApps) }
 
-    /// The app's `setLetters(on)` request.
+    /// The letters switch as the state machine models it. No request on the socket reaches this
+    /// (`HelperSession` refuses `setLetters`), and since #122 the payload is identical in every
+    /// mode, so it survives only as the rule its own tests and the spec pin down.
     @discardableResult
     public mutating func setLetters(_ on: Bool) -> ModeMachine.Change {
         modeMachine.setLetters(on)
     }
 
-    /// The app's `set pause list` request: the player's list is replaced wholesale, and a managed
-    /// `PausedApps` still overrides it through `pausedApps`.
+    /// A pause-list edit from the socket, which cannot authenticate its caller: the player's extras
+    /// are replaced wholesale, the protected families are added back whatever the caller sent, and a
+    /// managed `PausedApps` still overrides both through `pausedApps` (#126).
     public mutating func replacePauseList(with apps: [String]) {
-        playerPauseList = PauseList(apps)
+        playerPauseList = PauseList(apps).addingProtected()
     }
 
     /// A whole-helper pause, not a per-app one.

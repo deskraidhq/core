@@ -16,21 +16,13 @@ final class HelperSessionTests: XCTestCase {
         init(_ keys: ManagedKeys = ManagedKeys()) { self.keys = keys }
     }
 
-    /// How often the session asked for consent, so "exactly once" is a number rather than a claim.
-    private final class ConsentCounter {
-        private(set) var count = 0
-        func raise() { count += 1 }
-    }
-
     private func makeSession(pipeline: HelperPipeline = HelperPipeline(),
                              managed: ManagedKeysBox = ManagedKeysBox(),
                              windows: [Int] = [],
-                             consents: ConsentCounter = ConsentCounter(),
                              version: String = "0.0.0-test") -> HelperSession {
         HelperSession(pipeline: pipeline,
                       managedKeys: { managed.keys },
                       ownWindows: { windows },
-                      onConsentRequired: { consents.raise() },
                       version: version)
     }
 
@@ -79,45 +71,27 @@ final class HelperSessionTests: XCTestCase {
         XCTAssertEqual(statusMode(session), .off, "a client asking is a client connected")
     }
 
-    // MARK: - the letter switch and consent
+    // MARK: - the switch is not on the socket (#126)
 
-    func testSetLettersRaisesConsentOncePerGenuineOffToOnTransition() {
-        let consents = ConsentCounter()
-        let session = makeSession(consents: consents)
+    /// The socket accepts any local process, so it carries no power to change what is captured: the
+    /// letters switch is not a request at all, and a line that asks for it is answered with the one
+    /// reply that is not an answer (#126).
+    func testTheLettersSwitchIsNotARequest() {
+        XCTAssertNil(HelperRequest(line: #"{"request":"setLetters","on":true}"#))
+        XCTAssertNil(HelperRequest(line: #"{"request":"setLetters","on":false}"#))
+
+        let session = makeSession()
         session.connect()
-
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
-        XCTAssertEqual(consents.count, 1)
-
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
-        XCTAssertEqual(consents.count, 1, "an already-on setting asks nothing")
-
-        XCTAssertEqual(session.handle(.setLetters(false)), .setLetters(.off))
-        XCTAssertEqual(consents.count, 1, "turning it off asks nothing")
-
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
-        XCTAssertEqual(consents.count, 2, "the second genuine transition asks again")
+        XCTAssertEqual(session.handle(.status).line.contains(#""mode":"off""#), true,
+                       "nothing on the socket can move the mode off `off`")
     }
 
-    func testRestoringAnAlreadyOnSettingAtLaunchAsksNothing() {
-        let consents = ConsentCounter()
-        let session = makeSession(pipeline: HelperPipeline(modeMachine: ModeMachine(lettersRequested: true)),
-                                  consents: consents)
-
-        session.connect()
-        XCTAssertEqual(statusMode(session), .on)
-        XCTAssertEqual(consents.count, 0, "a restore is not a request")
-    }
-
-    func testAManagedBlockWinsOverSetLettersAndAsksNothing() {
+    func testAManagedBlockIsReportedAsTheMode() {
         let managed = ManagedKeysBox(ManagedKeys(disableLetters: true))
-        let consents = ConsentCounter()
-        let session = makeSession(managed: managed, consents: consents)
+        let session = makeSession(managed: managed)
         session.connect()
 
         XCTAssertEqual(statusMode(session), .mdmBlocked)
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.mdmBlocked))
-        XCTAssertEqual(consents.count, 0, "a blocked helper never asks")
 
         let delivered = session.record(key("A"), from: "com.apple.Terminal")
         XCTAssertEqual(delivered.count, 1, "a block changes the setting, not the delivery")
@@ -164,14 +138,13 @@ final class HelperSessionTests: XCTestCase {
         XCTAssertTrue(LetterGroup.qpy.letters.contains(representative.letter),
                       "a representative is a member of its own group")
 
-        // The switch on changes the mode, never the payload: every client receives every event and
-        // the socket cannot tell the app from any other local process, so a raw letter sent here
-        // would reach a process that never held Input Monitoring.
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
-        let whileOn = session.record(key("Q"), from: "com.apple.Terminal")
-        XCTAssertEqual(whileOn.count, 1)
-        guard case .stroke(let reducedOn) = whileOn[0], case .group = try XCTUnwrap(reducedOn.label) else {
-            return XCTFail("letters on must still send a group, got \(whileOn)")
+        // No mode changes the payload, and the socket cannot ask for one: every client receives
+        // every event and the socket cannot tell the app from any other local process, so a raw
+        // letter sent here would reach a process that never held Input Monitoring (#122, #126).
+        let again = session.record(key("Q"), from: "com.apple.Terminal")
+        XCTAssertEqual(again.count, 1)
+        guard case .stroke(let repeated) = again[0], case .group = try XCTUnwrap(repeated.label) else {
+            return XCTFail("a second stroke must still send a group, got \(again)")
         }
     }
 
@@ -191,9 +164,7 @@ final class HelperSessionTests: XCTestCase {
         session.connect()
 
         XCTAssertEqual(session.record(key("A"), from: "com.1password.1password"), [])
-        XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
-        XCTAssertEqual(session.record(key("A"), from: "com.1password.1password"), [])
-        XCTAssertEqual(session.mode, .on, "a paused app is a delivery filter, not a mode")
+        XCTAssertEqual(session.mode, .off, "a paused app is a delivery filter, not a mode")
     }
 
     func testTheFiveHundredthPressCarriesTheBatch() {
