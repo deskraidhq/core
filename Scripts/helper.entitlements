@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The helper's whole entitlement set: the sandbox and the application group its socket lives in.
+    Nothing else — no network client or server, no file access, no temporary mach-lookup exception.
+
+    The group is the S0.2 spike's group on purpose: it is already provisioned for the DeskRaid team,
+    so a development build needs no new team setup. #68 owns the final set and
+    Scripts/check-entitlements.sh fails the build on anything wider than this file.
+
+    S0.2 is also why nothing here grants a signature check: a sandboxed process cannot obtain a
+    peer's code object, so the boundary is the sandbox plus this list, not a check in code.
+-->
+<plist version="1.0"><dict>
+    <key>com.apple.security.app-sandbox</key><true/>
+    <key>com.apple.security.application-groups</key>
+    <array><string>9FMWXUVHRW.app.deskraid.spike</string></array>
+</dict></plist>

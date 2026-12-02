@@ -8,7 +8,7 @@ on:
 jobs:
   build-and-gate:
     # The package is built and tested on the same major macOS the app targets.
-    runs-on: macos-15
+    runs-on: macos-26   # Swift 6.2; the package declares tools 6.2 and macos-15 ships 6.1
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
