@@ -6,7 +6,8 @@ name: Helper release
 # inputs live in a protected environment, "helper-release", which needs a manual approval before any
 # step sees them.
 #
-# Required secrets (environment: helper-release):
+# Required secrets (environment: helper-release) — the same seven the app repository already
+# holds, under the same names, so the values can be copied across without translation:
 #   APPLE_TEAM_ID                the team the helper is signed with (9FMWXUVHRW)
 #   APPLE_DEV_ID_CERT_P12_BASE64 Developer ID Application certificate, base64 of the .p12
 #   APPLE_DEV_ID_CERT_PASSWORD   its password
@@ -64,8 +65,8 @@ jobs:
       - name: Import the Developer ID certificate
         if: env.DRY_RUN != 'true'
         env:
-          CERT_P12: ${{ secrets.APPLE_DEV_ID_CERT_P12_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_DEV_ID_CERT_PASSWORD }}
+          CERT_P12: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
         run: |
           keychain=build/helper-signing.keychain-db
           mkdir -p build
@@ -89,9 +90,9 @@ jobs:
       - name: Notarize
         if: env.DRY_RUN != 'true'
         env:
-          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
-          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           echo "$NOTARY_KEY" | base64 --decode > build/AuthKey.p8
           ditto -c -k --sequesterRsrc --keepParent Dist/DeskRaidHelper.app build/helper.zip
