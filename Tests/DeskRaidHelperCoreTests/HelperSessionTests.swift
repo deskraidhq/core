@@ -157,7 +157,12 @@ final class HelperSessionTests: XCTestCase {
             return XCTFail("a letter must arrive as a group, got \(label)")
         }
         XCTAssertEqual(representative.group, .qpy)
-        XCTAssertNotEqual(label.label, "Q", "the representative is not the pressed letter")
+        // The representative is a member of the group, and a block's draw may pick the very letter
+        // that was pressed (Q, P or Y for this group) — the property is that the *label case* is a
+        // group, not that the character differs. Asserting otherwise made this test fail about one
+        // run in three, which CI caught.
+        XCTAssertTrue(LetterGroup.qpy.letters.contains(representative.letter),
+                      "a representative is a member of its own group")
 
         XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
         let whileOn = session.record(key("Q"), from: "com.apple.Terminal")
