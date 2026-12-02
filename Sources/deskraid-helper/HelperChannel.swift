@@ -20,7 +20,7 @@ nonisolated final class HelperChannel: @unchecked Sendable {
     /// The group the app and the helper share. It is the S0.2 spike's group on purpose: the
     /// entitlement already exists on this team, so a development build needs no new provisioning.
     /// #68 owns the final set (and the CI gate that polices it).
-    static let applicationGroup = "9FMWXUVHRW.app.deskraid.spike"
+    static let applicationGroup = "9FMWXUVHRW.app.deskraid"
 
     let socketPath: String
 

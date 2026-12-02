@@ -15,7 +15,7 @@ import Foundation
 //
 // Exit status 0 means every check passed.
 
-let applicationGroup = "9FMWXUVHRW.app.deskraid.spike"
+let applicationGroup = "9FMWXUVHRW.app.deskraid"
 let socketPath = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Group Containers/\(applicationGroup)/helper.sock").path
 

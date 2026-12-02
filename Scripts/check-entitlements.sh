@@ -33,7 +33,7 @@ if [[ -n "${2:-}" ]]; then
 fi
 [[ -f "$plist" ]] || { print -u2 "error: no entitlements at '$plist'"; exit 1 }
 
-allowed_app_group="9FMWXUVHRW.app.deskraid.spike"
+allowed_app_group="9FMWXUVHRW.app.deskraid"
 allowed_mach_lookup="app.deskraid.helper"
 
 json=$(mktemp /tmp/helper-entitlements-json.XXXXXX)

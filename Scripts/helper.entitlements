@@ -14,5 +14,5 @@
 <plist version="1.0"><dict>
     <key>com.apple.security.app-sandbox</key><true/>
     <key>com.apple.security.application-groups</key>
-    <array><string>9FMWXUVHRW.app.deskraid.spike</string></array>
+    <array><string>9FMWXUVHRW.app.deskraid</string></array>
 </dict></plist>
