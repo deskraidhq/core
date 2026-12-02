@@ -19,8 +19,13 @@
 # ships rather than what was meant to ship.
 set -eu
 
-target=${1:?usage: check-entitlements.sh <entitlements-or-artifact> [artifact]}
-plist=$target
+if [[ -n "${2:-}" ]]; then
+    target=""
+    plist=""
+else
+    target=${1:?usage: check-entitlements.sh <entitlements-or-artifact> [artifact]}
+    plist=$target
+fi
 if [[ -n "${2:-}" ]]; then
     plist=$(mktemp /tmp/helper-entitlements.XXXXXX)
     trap 'rm -f "$plist"' EXIT
