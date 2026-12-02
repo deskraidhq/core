@@ -39,9 +39,13 @@ env:
 
 jobs:
   release:
-    runs-on: macos-26   # Swift 6.2; the package declares tools 6.2 and macos-15 ships 6.1
+    # Blacksmith, like the app's release: GitHub's macos-26 image queued for over ten minutes twice
+    # while this job has a certificate, a notarisation and an upload to get through.
+    runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 30
     environment: helper-release
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
 
