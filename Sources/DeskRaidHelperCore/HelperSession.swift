@@ -100,6 +100,13 @@ public nonisolated final class HelperSession: @unchecked Sendable {
                 return (.pauseList(apps: list.bundleIdentifiers.sorted(),
                                    asked: asking.map { PausedApp(app: $0, paused: list.contains($0)) }),
                         false)
+            case .setPauseList(let apps):
+                // The player's list replaces theirs, but a managed `PausedApps` still overrides it:
+                // `PauseList.replacing(with:)` is what applies the forced value, so an edit cannot
+                // un-pause an app IT insists on keeping quiet.
+                pipeline.replacePauseList(with: apps)
+                let list = pipeline.pausedApps
+                return (.setPauseList(list.bundleIdentifiers.sorted()), false)
             }
         }
         // Consent is asked once, outside the lock: `ModeMachine` decided it on the genuine

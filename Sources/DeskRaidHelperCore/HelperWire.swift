@@ -11,6 +11,7 @@ import Foundation
 /// {"request":"setLetters","on":true}
 /// {"request":"pause list"}
 /// {"request":"pause list","app":"com.1password.1password"}
+/// {"request":"set pause list","apps":["com.1password.1password",…]}
 /// {"request":"own windows"}
 /// ```
 ///
@@ -54,6 +55,9 @@ public nonisolated enum HelperRequest: Equatable, Sendable {
     case setLetters(Bool)
     /// The list, and the app whose entry the caller wants answered — `nil` for the list alone.
     case pauseList(asking: String?)
+    /// The player's edit of the pause list. A forced `PausedApps` still wins, in the pause list's own
+    /// rules, so this cannot be used to un-pause an app IT insists on.
+    case setPauseList([String])
     case ownWindows
 
     public init?(line: String) {
@@ -69,6 +73,9 @@ public nonisolated enum HelperRequest: Equatable, Sendable {
             self = .setLetters(on)
         case "pause list":
             self = .pauseList(asking: object["app"] as? String)
+        case "set pause list":
+            guard let apps = object["apps"] as? [String] else { return nil }
+            self = .setPauseList(apps)
         case "own windows":
             self = .ownWindows
         default:
@@ -107,6 +114,8 @@ public nonisolated enum HelperReply: Equatable, Sendable {
     case setLetters(HelperMode)
     /// The list in force; `asked` is present only when the request named an app.
     case pauseList(apps: [String], asked: PausedApp?)
+    /// The list in force after an edit — the player's, or IT's when one is forced.
+    case setPauseList([String])
     case ownWindows([Int])
     /// The one reply that is not an answer: a line that is not one of the four requests. It names
     /// no input and carries nothing, so it cannot become a fifth request path.
@@ -126,6 +135,8 @@ public nonisolated enum HelperReply: Equatable, Sendable {
                 fields["paused"] = asked.paused
             }
             return Wire.line(fields)
+        case .setPauseList(let apps):
+            return Wire.line(["reply": "set pause list", "apps": apps])
         case .ownWindows(let windows):
             return Wire.line(["reply": "own windows", "windows": windows])
         case .failure(let message):

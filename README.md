@@ -24,6 +24,7 @@ This repository currently holds one SwiftPM package:
 | app → helper | `status` | mode (`off`/`on`/`paused`/`mdmBlocked`), version, whether the tap runs |
 | app → helper | `setLetters(on)` | the per-Mac switch; a managed block wins |
 | app → helper | `pause list` | app names, and whether a named app is paused |
+| app → helper | `set pause list` | the player's edited list; a forced `PausedApps` still wins |
 | app → helper | `own windows` | the helper's own window numbers |
 
 No request returns raw input, and no event carries the letter that was pressed. That is not a policy the helper
