@@ -76,9 +76,9 @@ public nonisolated struct InputStroke: Codable, Equatable, Sendable {
     /// Physical writing presses only (`WritingPress.counts(self)`).
     public var isWritingPress: Bool { WritingPress.counts(self) }
 
-    /// Builds a stroke from its parts. One consumer needs it: a `letters` event from the helper
-    /// carries the pressed label as a string and must arrive as the type every other consumer
-    /// already reads (#74). The capture path keeps using `init?(event:)`.
+    /// Builds a stroke from its parts. One consumer needs it: a label-less `stroke` event from the
+    /// helper (a click, a gesture) must arrive as the type every other consumer already reads
+    /// (#74). The capture path keeps using `init?(event:)`.
     public init(kind: Kind, label: String?, modifiers: Modifiers, isRepeat: Bool,
                 isSynthetic: Bool, timestamp: TimeInterval) {
         self.kind = kind

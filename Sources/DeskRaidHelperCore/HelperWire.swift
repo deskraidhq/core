@@ -30,15 +30,12 @@ import Foundation
 /// ```
 /// {"event":"stroke","stroke":{"kind":"keyDown","label":{"group":"A"},"modifiers":0,
 ///                             "repeat":false,"synthetic":false,"timestamp":12.5}}
-/// {"event":"letters","stroke":{"kind":"keyDown","label":"A","modifiers":0,
-///                              "repeat":false,"synthetic":false,"timestamp":12.5}}
 /// {"event":"counts","batch":{"sequence":1,"totalPresses":500,"letters":{"A":12}}}
 /// ```
 ///
 /// A `stroke` event's `label` is one of `{"group":…}`, `{"literal":…}`, `{"shortcut":…}` or
-/// `{"masked":…}`, and `null` for a stroke that has no label at all (a click, a gesture). A
-/// `letters` event carries the label as the plain string that was pressed, and is only ever sent
-/// while the mode is `on`.
+/// `{"masked":…}`, and `null` for a stroke that has no label at all (a click, a gesture). There is
+/// no event that carries the letter that was pressed, in any mode.
 ///
 /// `kind` is one string: `keyDown`, `flagsChanged`, `click.left`, `click.right`,
 /// `click.other.<n>`, `gesture.discrete`, `gesture.scroll.<phase>.<momentum>`. `modifiers` is
@@ -145,19 +142,17 @@ public nonisolated enum HelperReply: Equatable, Sendable {
     }
 }
 
-/// What the helper sends unprompted. `stroke` and `letters` carry the same event with the label's
-/// type decided by the mode; `counts` carries totals only.
+/// What the helper sends unprompted. `stroke` carries a reduced label in every mode; `counts`
+/// carries totals only. A raw-letter case is absent on purpose: every connected client receives
+/// every event, and the socket cannot tell the app from any other local process.
 public nonisolated enum HelperEvent: Equatable, Sendable {
     case stroke(SentStroke)
-    case letters(RawStroke)
     case counts(KeyCountBatch)
 
     public var line: String {
         switch self {
         case .stroke(let stroke):
             return Wire.line(["event": "stroke", "stroke": Wire.reducedStroke(stroke)])
-        case .letters(let stroke):
-            return Wire.line(["event": "letters", "stroke": Wire.rawStroke(stroke)])
         case .counts(let batch):
             return Wire.line(["event": "counts", "batch": [
                 "sequence": Int(batch.sequence),
@@ -187,13 +182,6 @@ private nonisolated enum Wire {
         return fields
     }
 
-    static func rawStroke(_ stroke: RawStroke) -> [String: Any] {
-        var fields = fields(kind: stroke.kind, modifiers: stroke.modifiers, isRepeat: stroke.isRepeat,
-                            isSynthetic: stroke.isSynthetic, timestamp: stroke.timestamp)
-        let label: Any = stroke.label ?? NSNull()
-        fields["label"] = label
-        return fields
-    }
 
     private static func fields(kind: InputStroke.Kind, modifiers: InputStroke.Modifiers,
                                isRepeat: Bool, isSynthetic: Bool,

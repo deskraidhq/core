@@ -117,9 +117,10 @@ public nonisolated final class HelperSession: @unchecked Sendable {
 
     /// One captured stroke, reduced to what may leave. Empty while paused or for a paused app.
     ///
-    /// The mode decides the type and only the mode: `on` sends the `letters` event with the stroke
-    /// still raw, every other accepting mode sends the `stroke` event whose label is a
-    /// `SentStroke`'s, and a letter cannot be read back out of either by accident.
+    /// Every accepting mode sends the same `stroke` event, whose label is a `SentStroke`'s: no mode
+    /// sends the letter that was pressed. The socket has no peer authentication (S0.2), so a raw
+    /// letter sent to "the app" would reach any local process that connects, without that process
+    /// ever holding Input Monitoring of its own.
     public func record(_ stroke: RawStroke, from application: String?) -> [HelperEvent] {
         locked {
             reconcilePause()
@@ -127,7 +128,7 @@ public nonisolated final class HelperSession: @unchecked Sendable {
             guard !output.isEmpty else { return [] }
             var events: [HelperEvent] = []
             if let sent = output.stroke {
-                events.append(pipeline.mode == .on ? .letters(stroke) : .stroke(sent))
+                events.append(.stroke(sent))
             }
             if let batch = output.batch { events.append(.counts(batch)) }
             return events

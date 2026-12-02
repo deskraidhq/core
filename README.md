@@ -19,7 +19,6 @@ This repository currently holds one SwiftPM package:
 | Direction | Message | Carries |
 |---|---|---|
 | helper → app | `stroke` | a reduced `SentStroke`: `group` representative, exempt `literal` key name, `shortcut` letter while ⌘ or ⌃ is held, or a `masked` fixed label |
-| helper → app | `letters` | a `RawStroke` — only while the mode is `on`, i.e. the player turned letters on |
 | helper → app | `counts` | a `KeyCountBatch`: sequence, every labelled press in the window, per-letter totals |
 | app → helper | `status` | mode (`off`/`on`/`paused`/`mdmBlocked`), version, whether the tap runs |
 | app → helper | `setLetters(on)` | the per-Mac switch; a managed block wins |

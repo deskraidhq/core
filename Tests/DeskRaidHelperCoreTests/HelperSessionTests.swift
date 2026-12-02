@@ -143,7 +143,7 @@ final class HelperSessionTests: XCTestCase {
 
     // MARK: - the three events
 
-    func testALetterIsALettersEventOnlyWhileTheModeIsOn() throws {
+    func testALetterIsAReducedStrokeInEveryMode() throws {
         let session = makeSession()
         session.connect()
 
@@ -164,22 +164,26 @@ final class HelperSessionTests: XCTestCase {
         XCTAssertTrue(LetterGroup.qpy.letters.contains(representative.letter),
                       "a representative is a member of its own group")
 
+        // The switch on changes the mode, never the payload: every client receives every event and
+        // the socket cannot tell the app from any other local process, so a raw letter sent here
+        // would reach a process that never held Input Monitoring.
         XCTAssertEqual(session.handle(.setLetters(true)), .setLetters(.on))
         let whileOn = session.record(key("Q"), from: "com.apple.Terminal")
         XCTAssertEqual(whileOn.count, 1)
-        guard case .letters(let raw) = whileOn[0] else {
-            return XCTFail("letters on must send the raw stroke, got \(whileOn)")
+        guard case .stroke(let reducedOn) = whileOn[0], case .group = try XCTUnwrap(reducedOn.label) else {
+            return XCTFail("letters on must still send a group, got \(whileOn)")
         }
-        XCTAssertEqual(raw.label, "Q", "with the switch on the player asked for the letter")
     }
 
-    func testAHelperBlockedByManagedSettingsNeverSendsTheRawStroke() {
+    func testAHelperBlockedByManagedSettingsNeverSendsTheRawStroke() throws {
         // `mdmBlocked` and `off` are different settings and the same payload: reduced strokes only.
         let session = makeSession(managed: ManagedKeysBox(ManagedKeys(disableLetters: true)))
         session.connect()
 
         let delivered = session.record(key("Q"), from: "com.apple.Terminal")
-        XCTAssertFalse(delivered.contains { if case .letters = $0 { return true } else { return false } })
+        guard case .stroke(let reduced)? = delivered.first, case .group = try XCTUnwrap(reduced.label) else {
+            return XCTFail("a blocked helper must send a group, got \(delivered)")
+        }
     }
 
     func testAPausedAppProducesNothingInEitherMode() {

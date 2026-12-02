@@ -16,7 +16,7 @@
 (* FLAW selects a deliberately broken variant, so the spec can be shown to   *)
 (* be non-vacuous:                                                           *)
 (*   "none"      the design as specified                                     *)
-(*   "letters"   forward a raw letter while the mode is off                  *)
+(*   "letters"   forward a raw letter (the pre-fix design, while `on`)       *)
 (*   "reshuffle" redraw the mapping in the middle of a block                 *)
 (*   "mdm"       let a request win over the managed block                    *)
 (*   "paused"    emit a stroke for an app the player paused                  *)
@@ -91,15 +91,16 @@ Init ==
 
 (***************************************************************************)
 (* A stroke from an app. The design leaves the helper as nothing when the    *)
-(* app is paused, as a representative when the letters are not requested,    *)
-(* and as the pressed letter only while the player asked for letters.        *)
+(* app is paused and as a representative otherwise, in every mode: the      *)
+(* socket cannot tell the app from any other local process, so no mode may   *)
+(* send the pressed letter.                                                  *)
 (***************************************************************************)
 Stroke(app) ==
   /\ client
   /\ mode # "mdmBlocked"
   /\ LET quiet == app \in paused /\ FLAW # "paused"
          kind  == IF quiet THEN "none"
-                  ELSE IF mode = "on" \/ FLAW = "letters" THEN "letter"
+                  ELSE IF FLAW = "letters" THEN "letter"
                   ELSE "reduced"
      IN  /\ sent' = kind
          /\ sentApp' = IF kind = "none" THEN "none" ELSE app
@@ -189,8 +190,8 @@ Spec == Init /\ [][Next]_vars
 (* The five invariants the promise rests on.                                  *)
 (***************************************************************************)
 
-\* LettersOpaque: while the mode is off, nothing that left was a raw letter.
-LettersOpaque == sent = "letter" => sentMode = "on"
+\* LettersOpaque: in no mode did a raw letter leave the helper.
+LettersOpaque == sent # "letter"
 
 \* ConsentOnce: the prompt is raised only for a connected player who asked.
 ConsentOnce == asked => client /\ requested
