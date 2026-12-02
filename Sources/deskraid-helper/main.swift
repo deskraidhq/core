@@ -7,10 +7,12 @@ import Foundation
 /// not. Launching the inner binary by hand is a debugging aid that proves the channel and nothing
 /// about the tap.
 ///
-/// Two ways to run it:
+/// It captures by default: a helper that has to be told to read keys is a helper that silently
+/// does nothing when the app launches it and its arguments are lost — which is exactly what
+/// happened the first time the app launched the released bundle.
 /// ```
-/// open Dist/DeskRaidHelper.app                          channel only, tapRunning: false
-/// open Dist/DeskRaidHelper.app --args --capture         the tap, when this Mac has granted it
+/// open Dist/DeskRaidHelper.app                 serve the channel and capture
+/// open Dist/DeskRaidHelper.app --args --no-capture   channel only, for a machine without the grant
 /// ```
 
 func note(_ line: String) {
@@ -18,7 +20,7 @@ func note(_ line: String) {
 }
 
 let arguments = Set(CommandLine.arguments.dropFirst())
-let capture = arguments.contains("--capture")
+let capture = !arguments.contains("--no-capture")
 
 let session = HelperSession(
     ownWindows: HelperCapture.ownWindowNumbers,
