@@ -108,8 +108,11 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent Dist/DeskRaidHelper.app "Dist/DeskRaidHelper-$version.zip"
           shasum -a 256 "Dist/DeskRaidHelper-$version.zip" | tee "Dist/DeskRaidHelper-$version.zip.sha256"
 
+      # Build provenance needs a public repository (or a paid plan); GitHub refuses it for a private
+      # org repo with "Feature not available". Skip it there and keep it the moment the repo is
+      # public, rather than failing a release that is otherwise signed and notarized.
       - name: Attest the artifact
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && !github.event.repository.private
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: Dist/DeskRaidHelper-*.zip
