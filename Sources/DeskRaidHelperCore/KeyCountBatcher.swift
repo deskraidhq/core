@@ -1,13 +1,16 @@
 import DeskRaidInputKit
 import Foundation
 
-/// Accumulates writing presses and emits one `KeyCountBatch` every 500 of them.
+/// Accumulates key presses and emits one `KeyCountBatch` every 500 of them.
 ///
-/// The counter reads the stroke the tap produced, before `Anonymiser` replaces its label: a press
-/// is a writing press by `WritingPress`, and that verdict must not depend on what the label becomes
-/// downstream. A batch therefore carries:
-/// * `totalPresses` — the writing presses in the window, every writing key included (letters,
-///   digits, punctuation, Space);
+/// The counter reads the stroke the tap produced, before `Anonymiser` replaces its label. It counts
+/// the same presses the app counts for its own total (`lifetimeKeyPresses`): every labelled
+/// key-down or modifier press that is not a repeat. Counting only *writing* presses would make the
+/// total-key trophies advance more slowly once the helper is the reader, because the app counts
+/// Return, Tab, the arrows, the function keys and the modifiers too.
+///
+/// A batch therefore carries:
+/// * `totalPresses` — every labelled press in the window, not just the writing ones;
 /// * `letters` — the subset that was an A–Z key, keyed exactly as `KeyLabel.name(for:)` writes it;
 /// * `sequence` — one per emitted batch, strictly above the previous one.
 ///
@@ -32,11 +35,11 @@ public nonisolated struct KeyCountBatcher: Equatable, Sendable {
         self.lastSequence = startingSequence
     }
 
-    /// Counts one stroke and returns the batch the 500th writing press completes, or `nil` for
-    /// every other stroke. Non-writing presses, repeats, ⌘/⌃ chords, clicks and gestures leave the
-    /// window untouched.
+    /// Counts one stroke and returns the batch the 500th press completes, or `nil` for every other
+    /// stroke. Repeats, clicks, gestures and unlabelled strokes leave the window untouched.
     public mutating func record(_ stroke: RawStroke) -> KeyCountBatch? {
-        guard WritingPress.counts(stroke) else { return nil }
+        guard stroke.kind == .keyDown || stroke.kind == .flagsChanged,
+              !stroke.isRepeat, stroke.label != nil else { return nil }
 
         pendingPresses += 1
         if let label = stroke.label?.uppercased(), label.count == 1, let letter = label.first,

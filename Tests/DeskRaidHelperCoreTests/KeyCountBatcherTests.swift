@@ -65,24 +65,34 @@ final class KeyCountBatcherTests: XCTestCase {
         XCTAssertEqual(second?.letters, ["B": 250, "C": 250])
     }
 
-    func testOnlyWritingPressesCount() {
+    /// The counter follows the app's own total: every labelled press counts, writing or not, because
+    /// `lifetimeKeyPresses` counts Return, Tab, the arrows, the function keys, the modifiers and the
+    /// ⌘/⌃ chords too. Only repeats, clicks, gestures and unlabelled strokes are left out.
+    func testEveryLabelledPressCounts() {
         var batcher = KeyCountBatcher()
-        // Named keys, modifiers, repeats and chords are not writing.
         for label in ["Return", "Tab", "Delete", "Esc", "Del →", "←", "→", "↓", "↑",
                       "Home", "End", "Page ↑", "Page ↓", "F1", "F35"] {
-            for _ in 0..<500 { XCTAssertNil(batcher.record(key(label))) }
+            XCTAssertNotNil(batcher.record(key(label)) ?? KeyCountBatch(sequence: 0, totalPresses: 0, letters: [:]))
         }
         for name in ["Shift", "Command", "Control", "Option", "Fn", "Caps Lock"] {
-            for _ in 0..<500 {
-                XCTAssertNil(batcher.record(RawStroke(kind: .flagsChanged, label: name)))
-            }
+            batcher = KeyCountBatcher()
+            XCTAssertNil(batcher.record(RawStroke(kind: .flagsChanged, label: name)))
+            XCTAssertEqual(batcher.pendingPresses, 1, "\(name) is a press the app counts too")
         }
-        for _ in 0..<500 { XCTAssertNil(batcher.record(key("A", repeating: true))) }
-        for _ in 0..<500 { XCTAssertNil(batcher.record(key("A", .command))) }
-        for _ in 0..<500 { XCTAssertNil(batcher.record(key("A", .control))) }
-        XCTAssertEqual(batcher.pendingPresses, 0)
 
-        let batch = feed(&batcher, "A", times: 500).first
+        batcher = KeyCountBatcher()
+        for _ in 0..<500 { XCTAssertNil(batcher.record(key("A", repeating: true))) }
+        XCTAssertEqual(batcher.pendingPresses, 0, "a held key is one press, and repeats are not presses")
+
+        batcher = KeyCountBatcher()
+        for _ in 0..<249 { XCTAssertNil(batcher.record(key("A", .command))) }
+        for _ in 0..<249 { XCTAssertNil(batcher.record(key("A", .control))) }
+        XCTAssertEqual(batcher.pendingPresses, 498, "a ⌘ or ⌃ chord is still a press the app counts")
+
+        batcher = KeyCountBatcher()
+        _ = feed(&batcher, "A", times: 499)
+        XCTAssertEqual(batcher.pendingPresses, 499)
+        let batch = feed(&batcher, "A", times: 1).first
         XCTAssertEqual(batch?.sequence, 1)
         XCTAssertEqual(batch?.totalPresses, 500)
         XCTAssertEqual(batch?.letters, ["A": 500])
