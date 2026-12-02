@@ -84,7 +84,7 @@ jobs:
         run: Scripts/build-helper-bundle.sh
 
       - name: Entitlements gate
-        run: Scripts/check-entitlements.sh Dist/DeskRaidHelper.app
+        run: Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app
 
       - name: Notarize
         if: env.DRY_RUN != 'true'
