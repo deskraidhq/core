@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadIdentifier</key><string>app.deskraid.helper.profile.534C5829-60DF-4E53-AC34-1C9FB6D65BF5</string>
+  <key>PayloadUUID</key><string>534C5829-60DF-4E53-AC34-1C9FB6D65BF5</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadDisplayName</key><string>DeskRaid input helper</string>
+  <key>PayloadDescription</key><string>Pre-approves the DeskRaid input helper for Input Monitoring and optionally forces its managed settings. Replace the organisation and identifier values with your own before signing.</string>
+  <key>PayloadOrganization</key><string>DeskRaid</string>
+  <key>PayloadContent</key>
+  <array>
+
+    <!-- Input Monitoring for the helper without a prompt, and without needing an administrator. -->
+    <dict>
+      <key>PayloadType</key><string>com.apple.TCC.configuration-profile-policy</string>
+      <key>PayloadIdentifier</key><string>app.deskraid.helper.pppc.D7E63879-7803-4EF8-93D0-8CF8CF478A1E</string>
+      <key>PayloadUUID</key><string>D7E63879-7803-4EF8-93D0-8CF8CF478A1E</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadDisplayName</key><string>Input Monitoring for app.deskraid.helper</string>
+      <key>Services</key>
+      <dict>
+        <key>ListenEvent</key>
+        <dict>
+          <key>Allowed</key><true/>
+          <key>CodeRequirement</key><string>identifier "app.deskraid.helper" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = "9FMWXUVHRW"</string>
+        </dict>
+      </dict>
+      <key>AllowStandardUserToSetSystemService</key><true/>
+    </dict>
+
+    <!-- The helper's managed settings, in the helper's own preference domain (S0.4: the only
+         domain a sandboxed helper can read). Remove this payload to leave the switches to the player. -->
+    <dict>
+      <key>PayloadType</key><string>com.apple.ManagedClient.preferences</string>
+      <key>PayloadIdentifier</key><string>app.deskraid.helper.settings.4C3FCF4F-9668-4220-9CF7-3262F8182868</string>
+      <key>PayloadUUID</key><string>4C3FCF4F-9668-4220-9CF7-3262F8182868</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadDisplayName</key><string>Helper settings</string>
+      <key>PayloadContent</key>
+      <dict>
+        <key>app.deskraid.helper</key>
+        <dict>
+          <key>Forced</key>
+          <array>
+            <dict>
+              <key>mcx_preference_settings</key>
+              <dict>
+                <!-- true: the game never receives a letter, and the switch cannot turn it back on. -->
+                <key>DisableLetters</key><true/>
+                <!-- Bundle identifiers whose keystrokes the helper drops. Defaults already cover
+                     password managers and VPN clients; a forced list replaces the player's. -->
+                <key>PausedApps</key>
+                <array>
+                  <string>com.1password.1password</string>
+                  <string>com.bitwarden.desktop</string>
+                </array>
+              </dict>
+            </dict>
+          </array>
+        </dict>
+      </dict>
+    </dict>
+
+  </array>
+</dict>
+</plist>
