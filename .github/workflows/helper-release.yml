@@ -18,6 +18,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test, gate, package and hash the helper without signing or publishing
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -26,6 +31,10 @@ permissions:
 
 env:
   BOSSRUSH_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+  # A dry run proves every step that does not need a certificate: build, tests, the entitlements
+  # gate, packaging and the hash. It is what makes the workflow's mechanics verifiable before the
+  # signing environment exists.
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
 
 jobs:
   release:
@@ -35,8 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Refuse to run for anything but a tag
+      - name: Refuse to publish from anything but a tag
         run: |
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            echo "dry run: no tag needed, nothing will be signed or published"
+            exit 0
+          fi
           if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
             echo "::error::The helper is released from a tag only." >&2
             exit 1
@@ -49,6 +62,7 @@ jobs:
         run: swift test --package-path .
 
       - name: Import the Developer ID certificate
+        if: env.DRY_RUN != 'true'
         env:
           CERT_P12: ${{ secrets.APPLE_DEV_ID_CERT_P12_BASE64 }}
           CERT_PASSWORD: ${{ secrets.APPLE_DEV_ID_CERT_PASSWORD }}
@@ -73,6 +87,7 @@ jobs:
         run: Scripts/check-entitlements.sh Dist/DeskRaidHelper.app
 
       - name: Notarize
+        if: env.DRY_RUN != 'true'
         env:
           NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
           NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
@@ -88,16 +103,27 @@ jobs:
 
       - name: Package with its hash
         run: |
-          version=${GITHUB_REF_NAME#v}
+          if [[ "${DRY_RUN}" == "true" ]]; then version="dry-run"; else version=${GITHUB_REF_NAME#v}; fi
           ditto -c -k --sequesterRsrc --keepParent Dist/DeskRaidHelper.app "Dist/DeskRaidHelper-$version.zip"
           shasum -a 256 "Dist/DeskRaidHelper-$version.zip" | tee "Dist/DeskRaidHelper-$version.zip.sha256"
 
       - name: Attest the artifact
+        if: env.DRY_RUN != 'true'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: Dist/DeskRaidHelper-*.zip
 
+      - name: Keep the artifact of a dry run
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: helper-dry-run
+          path: |
+            Dist/DeskRaidHelper-*.zip
+            Dist/DeskRaidHelper-*.zip.sha256
+
       - name: Publish the release
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
