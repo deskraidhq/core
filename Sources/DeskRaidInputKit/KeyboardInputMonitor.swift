@@ -26,7 +26,20 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
         if let gestureTap { CFMachPortInvalidate(gestureTap) }
         if let gestureSource { CFRunLoopSourceInvalidate(gestureSource) }
     }
-    public init() {}
+    /// Whether our own app is the active one. Injected because the helper has no `NSApp`: it
+    /// answers with the frontmost application's PID, and the app keeps the AppKit answer.
+    public var isAppActive: @MainActor () -> Bool
+    /// Whether the topmost window at a Quartz point (origin at the primary display's top-left) is
+    /// one of ours. Injected for the same reason: the helper answers by owner PID.
+    public var isOwnWindow: @MainActor (CGPoint) -> Bool
+
+    /// Both defaults are the `NSApp`-based answers below, so a consumer that does not pass them
+    /// behaves exactly as before.
+    public init(isAppActive: @escaping @MainActor () -> Bool = { NSApp?.isActive ?? false },
+                isOwnWindow: @escaping @MainActor (CGPoint) -> Bool = KeyboardInputMonitor.ownWindow(at:)) {
+        self.isAppActive = isAppActive
+        self.isOwnWindow = isOwnWindow
+    }
     public var onKey: ((InputStroke) -> Void)?
     public var onClick: ((InputStroke) -> Void)?
     public var onGesture: ((InputStroke) -> Void)?
@@ -50,8 +63,9 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
 
     /// Whether the topmost window at a Quartz point (origin at the primary
     /// display's top-left) is one of ours, menu bar item included.
-    // TODO(#53): the helper has no NSApp; replace this with the PID-based
-    // CGWindowListCopyWindowInfo lookup from the spike. Kept verbatim for now.
+    // This is the app's answer and the default `isOwnWindow`; the helper injects the
+    // CGWindowListCopyWindowInfo lookup by owner PID that S0.3 measured against these seven
+    // probe points, so both processes ask the same question of the same window server.
     public static func ownWindow(at point: CGPoint) -> Bool {
         guard let primary = NSScreen.screens.first else { return false }
         let number = NSWindow.windowNumber(at: NSPoint(x: point.x, y: primary.frame.maxY - point.y),
@@ -84,12 +98,12 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
                     switch type {
                     case .keyDown, .flagsChanged:
                         if KeyboardInputMonitor.shouldHandleGlobally(targetPID: targetPID, ownPID: ownPID,
-                                                                     appIsActive: NSApp?.isActive ?? false),
+                                                                     appIsActive: monitor.isAppActive()),
                            let key = NSEvent(cgEvent: event), let stroke = InputStroke(event: key) { monitor.onKey?(stroke) }
                     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
                         if KeyboardInputMonitor.shouldHandleClickGlobally(
                                targetPID: targetPID, ownPID: ownPID,
-                               overOwnWindow: KeyboardInputMonitor.ownWindow(at: event.location)),
+                               overOwnWindow: monitor.isOwnWindow(event.location)),
                            let click = NSEvent(cgEvent: event), let stroke = InputStroke(event: click) { monitor.onClick?(stroke) }
                     default: break
                     }
@@ -166,7 +180,7 @@ public final class KeyboardInputMonitor: KeyboardMonitoring {
         let ownPID = Int64(ProcessInfo.processInfo.processIdentifier)
         guard gestures.counts(input, at: ProcessInfo.processInfo.systemUptime),
               KeyboardInputMonitor.shouldHandleClickGlobally(targetPID: event.getIntegerValueField(.eventTargetUnixProcessID),
-                                                             ownPID: ownPID, overOwnWindow: KeyboardInputMonitor.ownWindow(at: event.location))
+                                                             ownPID: ownPID, overOwnWindow: isOwnWindow(event.location))
         else { return }
         let kind: InputStroke.GestureKind
         switch input {
