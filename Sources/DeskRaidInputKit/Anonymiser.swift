@@ -2,10 +2,10 @@ import Foundation
 
 /// Collapses the label of a keystroke, so nothing downstream can read which letter was pressed.
 ///
-/// One function, `anonymise(_:)`, maps an `InputStroke` to an `InputStroke` and rewrites `label`
-/// only: kind, modifiers, repeat, synthetic and timestamp are carried through untouched, so every
-/// derived flag (`isShortcut`, `isWritingPress`) keeps the meaning #58 gave it, and a consumer can
-/// count writing presses on the stroke it got from the tap.
+/// One function, `anonymise(_:)`, maps a `RawStroke` to the `SentStroke` the game may receive and
+/// decides `label` only: kind, modifiers, repeat, synthetic and timestamp are carried through
+/// untouched, so every derived flag (`isShortcut`, `isWritingPress`) keeps the meaning #58 gave it,
+/// and a consumer can count writing presses on the stroke it got from the tap.
 ///
 /// The contract:
 /// * a letter becomes its block's representative for its `LetterGroup`;
@@ -35,24 +35,17 @@ public nonisolated struct Anonymiser {
     public static let blockLength = 64
 
     /// The label a digit is shown as.
-    public static let digitLabel = "1"
+    public static let digitLabel = MaskedLabel.digit.label
     /// The label printable ASCII punctuation and symbols are shown as.
-    public static let punctuationLabel = "."
+    public static let punctuationLabel = MaskedLabel.punctuation.label
     /// The label every other printable is shown as — accented letters, currency signs, scripts
     /// outside ASCII. All letters, so `WritingPress` still counts it.
-    public static let otherLabel = "altro"
+    public static let otherLabel = MaskedLabel.other.label
 
     /// The labels that name a key rather than a character, exactly as `KeyLabel.name(for:)`
-    /// writes them: passed through untouched.
-    public static let exemptLabels: Set<String> = {
-        var names: Set<String> = [
-            "Space", "Return", "Tab", "Delete", "Esc", "Del →",
-            "←", "→", "↓", "↑", "Home", "End", "Page ↑", "Page ↓",
-            "Caps Lock", "Fn", "Control", "Option", "Command", "Shift"
-        ]
-        for index in 1...35 { names.insert("F\(index)") }
-        return names
-    }()
+    /// writes them: passed through untouched. `ExemptKey` owns the table and this is the same list
+    /// as strings, for callers that match a label.
+    public static let exemptLabels: Set<String> = Set(ExemptKey.all.map { $0.label })
 
     /// English letter frequency in percent (Norvig's counts over the Google Books corpus). A
     /// block's representative for each group is drawn in proportion to these, so the collapsed
@@ -95,25 +88,40 @@ public nonisolated struct Anonymiser {
         representatives[group] ?? group.letters[0]
     }
 
-    /// The one reduction: `stroke` with its `label` replaced, or `stroke` itself when its label is
-    /// exempt or there is nothing to rewrite.
-    public mutating func anonymise(_ stroke: InputStroke) -> InputStroke {
-        guard stroke.kind == .keyDown, let label = stroke.label else { return stroke }
+    /// The one reduction: `raw` with its label decided, as the game may receive it.
+    ///
+    /// A letter becomes its group's representative for the current block, a key name becomes
+    /// itself (`.literal`), a digit, punctuation mark or other printable becomes its fixed mask
+    /// (`.masked`), and a letter held with Command or Control becomes itself (`.shortcut`). A
+    /// stroke with no label — a click, a gesture, an unnamed key — keeps it empty.
+    public mutating func anonymise(_ raw: RawStroke) -> SentStroke {
+        var sent = SentStroke(raw, label: nil)
+        guard let label = raw.label else { return sent }
 
-        if let group = Self.group(of: label) {
-            guard stroke.modifiers.intersection([.command, .control]).isEmpty else { return stroke }
+        if raw.kind == .keyDown, let pressed = Self.letter(of: label) {
+            guard raw.modifiers.intersection([.command, .control]).isEmpty else {
+                sent.label = .shortcut(pressed.letter)
+                return sent
+            }
             if lettersInBlock >= Anonymiser.blockLength { reshuffle() }
             lettersInBlock += 1
-            return rewritten(stroke, to: String(representative(for: group)))
+            let shown = representative(for: pressed.group)
+            sent.label = .group(Representative(shown, in: pressed.group))
+            return sent
         }
 
-        guard let replacement = Anonymiser.fixedLabel(for: label) else { return stroke }
-        return rewritten(stroke, to: replacement)
+        sent.label = ExemptKey(label: label).map(SentLabel.literal)
+            ?? .masked(Self.maskedLabel(for: label))
+        return sent
     }
 
-    private func rewritten(_ stroke: InputStroke, to label: String) -> InputStroke {
+    /// The same reduction carried back to an `InputStroke`, for the boundary that still takes one:
+    /// the stroke with `label` replaced by the string its `SentLabel` reads as. It goes through
+    /// `anonymise(_: RawStroke)` so there is one place deciding what is exempt and what is masked,
+    /// and so both entry points advance the block counter alike.
+    public mutating func anonymise(_ stroke: InputStroke) -> InputStroke {
         var anonymised = stroke
-        anonymised.label = label
+        anonymised.label = anonymise(RawStroke(stroke)).label?.label
         return anonymised
     }
 
@@ -123,24 +131,24 @@ public nonisolated struct Anonymiser {
         lettersInBlock = 0
     }
 
-    /// The group of the ASCII letter `label` names, or `nil` — a key name, a digit, punctuation,
-    /// or a character outside ASCII (including a case mapping longer than one letter, ß → SS).
-    private static func group(of label: String) -> LetterGroup? {
+    /// The group of the ASCII letter `label` names and the letter itself, or `nil` — a key name, a
+    /// digit, punctuation, or a character outside ASCII (including a case mapping longer than one
+    /// letter, ß → SS).
+    private static func letter(of label: String) -> (group: LetterGroup, letter: Character)? {
         guard label.count == 1, let letter = label.first, letter.unicodeScalars.count == 1,
               letter.isASCII, let group = LetterGroup(letter: letter) else { return nil }
-        return group
+        return (group, letter)
     }
 
-    /// `nil` for a key the game reads by name (it passes through), otherwise the label that
-    /// replaces it. Letters are handled before this, so a single printable ASCII character left
-    /// here is punctuation or a symbol; anything longer or non-ASCII is "other printable".
-    private static func fixedLabel(for label: String) -> String? {
-        if exemptLabels.contains(label) { return nil }
+    /// The mask for a label that is neither a letter nor a key name, which the caller has already
+    /// ruled out: a single printable ASCII character left here is a digit, punctuation or a
+    /// symbol; anything longer or non-ASCII is "other printable".
+    private static func maskedLabel(for label: String) -> MaskedLabel {
         let scalars = label.unicodeScalars
         guard scalars.count == 1, let scalar = scalars.first, scalar.isASCII, scalar.value > 0x20 else {
-            return otherLabel
+            return .other
         }
-        return (0x30...0x39).contains(scalar.value) ? digitLabel : punctuationLabel
+        return (0x30...0x39).contains(scalar.value) ? .digit : .punctuation
     }
 
     /// One weighted draw per group: the block's mapping.

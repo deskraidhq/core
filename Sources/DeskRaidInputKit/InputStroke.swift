@@ -56,7 +56,9 @@ public nonisolated struct InputStroke: Codable, Equatable, Sendable {
     }
 
     public var kind: Kind
-    /// `KeyLabel.name(for:)` of the pressed key; `nil` when the key has no label.
+    /// `KeyLabel.name(for:)` of the pressed key; `nil` when the key has no label. The `String` is
+    /// what makes a pressed letter representable: `SentStroke` is the type the game moves to, whose
+    /// label is the closed `SentLabel` set.
     public var label: String?
     public var modifiers: Modifiers
     /// `NSEvent.isARepeat` for key strokes; always `false` for clicks and gestures.
