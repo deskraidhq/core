@@ -187,4 +187,27 @@ final class HelperWireTests: XCTestCase {
         XCTAssertEqual(json["reply"] as? String, "error")
         XCTAssertEqual(json["message"] as? String, "not one of the four requests")
     }
+    /// The fifth request: the player edits the list, and a forced list still wins.
+    func testSetPauseListReplacesThePlayersListAndRespectsAManagedOne() throws {
+        XCTAssertEqual(HelperRequest(line: #"{"request":"set pause list","apps":["com.apple.Terminal"]}"#),
+                       .setPauseList(["com.apple.Terminal"]))
+        XCTAssertNil(HelperRequest(line: #"{"request":"set pause list"}"#), "the list is required")
+
+        var session = HelperSession(managedKeys: { ManagedKeys() })
+        guard case .setPauseList(let apps) = session.handle(HelperRequest.setPauseList(["com.apple.Terminal"])) else {
+            return XCTFail("an edit must be answered with the list in force")
+        }
+        XCTAssertEqual(apps, ["com.apple.terminal"], "identifiers are normalised")
+        XCTAssertFalse(session.handle(.pauseList(asking: "com.apple.Terminal")) == nil)
+
+        // A managed list overrides the player's edit: the forced list is applied through the pipeline,
+        // so an edit cannot un-pause an app IT insists on.
+        var forcedSession = HelperSession(
+            managedKeys: { ManagedKeys(pausedApps: ["com.1password.1password"]) })
+        _ = forcedSession.handle(HelperRequest.setPauseList(["com.apple.Terminal"]))
+        guard case .pauseList(let forced, _) = forcedSession.handle(.pauseList(asking: nil)) else {
+            return XCTFail("the list must still answer")
+        }
+        XCTAssertEqual(forced, ["com.1password.1password"], "IT's list wins over the player's edit")
+    }
 }

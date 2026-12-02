@@ -60,6 +60,12 @@ public nonisolated struct HelperPipeline {
         modeMachine.setLetters(on)
     }
 
+    /// The app's `set pause list` request: the player's list is replaced wholesale, and a managed
+    /// `PausedApps` still overrides it through `pausedApps`.
+    public mutating func replacePauseList(with apps: [String]) {
+        playerPauseList = PauseList(apps)
+    }
+
     /// A whole-helper pause, not a per-app one.
     @discardableResult
     public mutating func pause() -> ModeMachine.Change { modeMachine.pause() }
