@@ -35,6 +35,30 @@ cross-process code inspection to a sandboxed process (both `SecCode` attribute l
 is denied), and the application group is not a signature-gated secret. The boundary is the sandbox and the entitlement
 set, and what a caller can obtain is reduced data.
 
+## Managed settings for IT
+
+`profiles/DeskRaidHelper.mobileconfig` is a starting point for a managed fleet. It carries two payloads:
+
+- **Input Monitoring, pre-approved** (`com.apple.TCC.configuration-profile-policy`) for the helper, pinned to
+  its exact designated requirement — the string `codesign -d -r-` prints for the released bundle, not a
+  hand-written approximation. `AllowStandardUserToSetSystemService` lets an ordinary account run the helper,
+  so the grant does not need an administrator's prompt.
+- **The helper's managed settings** (`com.apple.ManagedClient.preferences`), in the helper's own
+  preference domain because that is the only one a sandboxed process can read:
+
+  | Key | Effect | Notes |
+  |---|---|---|
+  | `DisableLetters` | `true` forces the game to never receive a letter; the player's switch cannot override it | the managed block wins over any request, checked in `spec/InputPrivacy.tla` (`MdmPrecedence`) and measured on a real profile |
+  | `PausedApps` | bundle identifiers whose keystrokes the helper drops | a forced list replaces the player's list; terminals are deliberately not paused by default |
+
+Replace the organisation and identifier values, sign the profile with your MDM's certificate, and deliver it
+through your MDM. An unsigned profile can still be installed by hand, which is how the spikes proved the
+managed block.
+
+The app reads its own managed keys (`DisableLeaderboard`, `DisableCloudSaves`, `DisableWorkspaces`) — those are
+not in this profile because they belong to the application, not the helper. Both lists, with the owning
+process for each, are in `Docs/InputPrivacy.md` of the app repository.
+
 ## What this does not protect
 
 Saying plainly what a privacy claim does not cover is what makes the rest of it worth reading. Every limit below is
