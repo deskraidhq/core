@@ -85,7 +85,9 @@ jobs:
 
       - name: Build the bundle and sign it
         env:
-          BOSSRUSH_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          # A dry run imports no certificate, so it must not name one either: the first Blacksmith dry
+          # run failed with "no identity found" because the secret was set and the keychain was empty.
+          BOSSRUSH_SIGN_IDENTITY: ${{ env.DRY_RUN == 'true' && '-' || secrets.APPLE_SIGN_IDENTITY }}
         run: Scripts/build-helper-bundle.sh
 
       - name: Entitlements gate
