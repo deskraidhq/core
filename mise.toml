@@ -5,3 +5,7 @@ run = "swift build"
 [tasks.test]
 description = "Run the package tests"
 run = "swift test"
+
+[tasks."spec:input"]
+description = "Model-check the protocol and mode machine with TLC, including the deliberately broken variants"
+run = "Scripts/run-spec.sh"
