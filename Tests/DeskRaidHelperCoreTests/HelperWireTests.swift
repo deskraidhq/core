@@ -88,21 +88,6 @@ final class HelperWireTests: XCTestCase {
         XCTAssertTrue(click["label"] is NSNull)
     }
 
-    func testALettersEventCarriesThePressedLabelAsAPlainString() throws {
-        let event = HelperEvent.letters(RawStroke(kind: .keyDown, label: "Q", modifiers: [.option],
-                                                  isRepeat: true, isSynthetic: true, timestamp: 3))
-        let json = try object(event.line)
-        XCTAssertEqual(Set(json.keys), ["event", "stroke"])
-        XCTAssertEqual(json["event"] as? String, "letters")
-
-        let stroke = try strokeObject(event)
-        XCTAssertEqual(Set(stroke.keys), ["kind", "label", "modifiers", "repeat", "synthetic", "timestamp"])
-        XCTAssertEqual(stroke["label"] as? String, "Q")
-        XCTAssertEqual(stroke["modifiers"] as? Int, 4, "option is the third bit")
-        XCTAssertEqual(stroke["repeat"] as? Bool, true)
-        XCTAssertEqual(stroke["synthetic"] as? Bool, true)
-    }
-
     func testACountsEventCarriesTheBatchOnly() throws {
         let event = HelperEvent.counts(KeyCountBatch(sequence: 3, totalPresses: 500, letters: ["A": 12, "Z": 1]))
         let json = try object(event.line)

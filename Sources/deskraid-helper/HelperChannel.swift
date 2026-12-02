@@ -76,6 +76,15 @@ nonisolated final class HelperChannel: @unchecked Sendable {
         Thread.detachNewThread { [self] in acceptLoop() }
     }
 
+    /// Pushes the current status to every connected client, unasked: the tap starting after a late
+    /// grant is news the app is waiting for.
+    func broadcastStatus() {
+        let line = session.handle(.status).line
+        lock.lock()
+        defer { lock.unlock() }
+        for client in clients { sendLine(line, to: client) }
+    }
+
     /// Pushes events to every connected client. Called from the tap's thread, and from nowhere that
     /// may assume the main queue is free.
     func broadcast(_ events: [HelperEvent]) {

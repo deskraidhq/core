@@ -51,7 +51,7 @@ final class InputKitSmokeTests: XCTestCase {
         XCTAssertFalse(WritingPress.counts(key("a", repeating: true)))
     }
 
-    /// The parts initialiser is public for exactly one consumer: a `letters` event from the helper.
+    /// The parts initialiser is public for exactly one consumer: a label-less `stroke` event from the helper.
     func testPartsInitialiserCarriesEveryField() {
         let stroke = InputStroke(kind: .keyDown, label: "E", modifiers: [.command], isRepeat: true,
                                  isSynthetic: true, timestamp: 42)

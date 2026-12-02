@@ -20,7 +20,7 @@ enum HelperCapture {
     /// app the prompt belongs to the app's own permission UI; the helper is the bundle that has to
     /// be switched on, so it is the bundle that asks. macOS shows the prompt once and never repeats
     /// an answered one, so the first `--capture` run is what puts DeskRaidHelper in the list (S0.1
-    /// measured the row it writes), and it takes a relaunch to pick the grant up.
+    /// measured the row it writes). `main.swift` retries the tap every 2 s until the grant arrives.
     nonisolated static func requestGrant() -> Bool {
         CGRequestListenEventAccess()
     }
