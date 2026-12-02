@@ -1,0 +1,30 @@
+name: Helper CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-gate:
+    # The package is built and tested on the same major macOS the app targets.
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: swift build --package-path .
+
+      - name: Test
+        run: swift test --package-path .
+
+      # The network-free promise fails the build, not the review (#68). The script reads the
+      # entitlements out of the signed artifact when one is given, so this checks what ships.
+      - name: Entitlements gate — the source plist
+        run: Scripts/check-entitlements.sh Scripts/helper.entitlements
+
+      - name: Build the app bundle and check what is inside it
+        run: |
+          Scripts/build-helper-bundle.sh
+          Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app
