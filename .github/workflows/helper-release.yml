@@ -1,0 +1,108 @@
+name: Helper release
+
+# Tag-only, approval-gated: a signed helper artifact other repos can pin by SHA-256 (#72).
+#
+# Nothing here runs for a pull request, so a fork PR gets no secrets and no artifact. The signing
+# inputs live in a protected environment, "helper-release", which needs a manual approval before any
+# step sees them.
+#
+# Required secrets (environment: helper-release):
+#   APPLE_TEAM_ID                the team the helper is signed with (9FMWXUVHRW)
+#   APPLE_DEV_ID_CERT_P12_BASE64 Developer ID Application certificate, base64 of the .p12
+#   APPLE_DEV_ID_CERT_PASSWORD   its password
+#   APPLE_NOTARY_KEY_P8_BASE64   App Store Connect API key (.p8), base64
+#   APPLE_NOTARY_KEY_ID          its key id
+#   APPLE_NOTARY_ISSUER_ID       its issuer uuid
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write      # build provenance attestation
+  attestations: write
+
+env:
+  BOSSRUSH_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    environment: helper-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to run for anything but a tag
+        run: |
+          if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
+            echo "::error::The helper is released from a tag only." >&2
+            exit 1
+          fi
+
+      - name: Build
+        run: swift build -c release --package-path .
+
+      - name: Test
+        run: swift test --package-path .
+
+      - name: Import the Developer ID certificate
+        env:
+          CERT_P12: ${{ secrets.APPLE_DEV_ID_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_DEV_ID_CERT_PASSWORD }}
+        run: |
+          keychain=build/helper-signing.keychain-db
+          mkdir -p build
+          security create-keychain -p "$CERT_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 900 "$keychain"
+          security unlock-keychain -p "$CERT_PASSWORD" "$keychain"
+          echo "$CERT_P12" | base64 --decode > build/cert.p12
+          security import build/cert.p12 -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$CERT_PASSWORD" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f build/cert.p12
+
+      - name: Build the bundle and sign it
+        env:
+          BOSSRUSH_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+        run: Scripts/build-helper-bundle.sh
+
+      - name: Entitlements gate
+        run: Scripts/check-entitlements.sh Dist/DeskRaidHelper.app
+
+      - name: Notarize
+        env:
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          echo "$NOTARY_KEY" | base64 --decode > build/AuthKey.p8
+          ditto -c -k --sequesterRsrc --keepParent Dist/DeskRaidHelper.app build/helper.zip
+          xcrun notarytool submit build/helper.zip --key build/AuthKey.p8 \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
+          rm -f build/AuthKey.p8
+          xcrun stapler staple Dist/DeskRaidHelper.app
+          spctl --assess --type execute --verbose=2 Dist/DeskRaidHelper.app
+
+      - name: Package with its hash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          ditto -c -k --sequesterRsrc --keepParent Dist/DeskRaidHelper.app "Dist/DeskRaidHelper-$version.zip"
+          shasum -a 256 "Dist/DeskRaidHelper-$version.zip" | tee "Dist/DeskRaidHelper-$version.zip.sha256"
+
+      - name: Attest the artifact
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: Dist/DeskRaidHelper-*.zip
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" \
+            "Dist/DeskRaidHelper-$version.zip" "Dist/DeskRaidHelper-$version.zip.sha256" \
+            --title "DeskRaid helper $version" \
+            --notes "Signed and notarized helper. Pin it by the SHA-256 in the .sha256 file."
