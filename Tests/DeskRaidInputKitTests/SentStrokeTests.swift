@@ -82,6 +82,8 @@ final class SentStrokeTests: XCTestCase {
                                    "\(letter) with \(modifiers)")
                     XCTAssertEqual(stroke.label?.label, String(letter))
                     XCTAssertTrue(stroke.isShortcut)
+                    // The invariant the type enforces: a shortcut label always carries the chord.
+                    XCTAssertFalse(stroke.modifiers.intersection([.command, .control]).isEmpty)
                 }
             }
         }

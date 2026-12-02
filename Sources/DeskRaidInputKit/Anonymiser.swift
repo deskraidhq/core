@@ -95,24 +95,21 @@ public nonisolated struct Anonymiser {
     /// (`.masked`), and a letter held with Command or Control becomes itself (`.shortcut`). A
     /// stroke with no label — a click, a gesture, an unnamed key — keeps it empty.
     public mutating func anonymise(_ raw: RawStroke) -> SentStroke {
-        var sent = SentStroke(raw, label: nil)
-        guard let label = raw.label else { return sent }
+        guard let label = raw.label else { return SentStroke(raw, label: nil) }
 
         if raw.kind == .keyDown, let pressed = Self.letter(of: label) {
             guard raw.modifiers.intersection([.command, .control]).isEmpty else {
-                sent.label = .shortcut(pressed.letter)
-                return sent
+                return SentStroke(raw, label: .shortcut(pressed.letter))
             }
             if lettersInBlock >= Anonymiser.blockLength { reshuffle() }
             lettersInBlock += 1
             let shown = representative(for: pressed.group)
-            sent.label = .group(Representative(shown, in: pressed.group))
-            return sent
+            return SentStroke(raw, label: .group(Representative(shown, in: pressed.group)))
         }
 
-        sent.label = ExemptKey(label: label).map(SentLabel.literal)
+        let sent = ExemptKey(label: label).map(SentLabel.literal)
             ?? .masked(Self.maskedLabel(for: label))
-        return sent
+        return SentStroke(raw, label: sent)
     }
 
     /// The same reduction carried back to an `InputStroke`, for the boundary that still takes one:

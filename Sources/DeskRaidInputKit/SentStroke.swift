@@ -7,17 +7,17 @@ import Foundation
 /// label string reads `SentLabel.label`.
 public nonisolated struct SentStroke: Equatable, Sendable {
 
-    public var kind: InputStroke.Kind
+    public let kind: InputStroke.Kind
     /// `nil` when the stroke carries no label at all: clicks, gestures, and keys `KeyLabel` does
     /// not name.
-    public var label: SentLabel?
-    public var modifiers: InputStroke.Modifiers
+    public let label: SentLabel?
+    public let modifiers: InputStroke.Modifiers
     /// `NSEvent.isARepeat` for key strokes; always `false` for clicks and gestures.
-    public var isRepeat: Bool
+    public let isRepeat: Bool
     /// `SyntheticInput.isSynthetic(_:)` for keys and clicks; the source PID for gestures.
-    public var isSynthetic: Bool
+    public let isSynthetic: Bool
     /// Seconds since system boot (`NSEvent.timestamp`).
-    public var timestamp: TimeInterval
+    public let timestamp: TimeInterval
 
     /// A key held with Command, Control or Option, exactly as `InputStroke.isShortcut` reads it:
     /// the same definition, so moving the boundary onto this type changes no attack rule.
@@ -31,6 +31,11 @@ public nonisolated struct SentStroke: Equatable, Sendable {
                 isRepeat: Bool = false,
                 isSynthetic: Bool = false,
                 timestamp: TimeInterval = 0) {
+        // The one case that carries a pressed letter must carry the chord that exempts it.
+        if case .shortcut = label {
+            precondition(!modifiers.intersection([.command, .control]).isEmpty,
+                         "a .shortcut label needs Command or Control held: that chord is the only path a letter reaches the game on")
+        }
         self.kind = kind
         self.label = label
         self.modifiers = modifiers
