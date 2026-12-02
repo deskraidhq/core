@@ -14,7 +14,13 @@ repo_dir=${0:A:h:h}
 development_identity="Apple Development: Federico Vitale (UZ2N8V7C8Y)"
 team=${BOSSRUSH_TEAM_ID:-9FMWXUVHRW}
 bundle_id=app.deskraid.helper
-info_version=0.1.0
+# The version a release reports in its status reply is its tag's (v0.1.2 -> 0.1.2), so the pin in the
+# app says what shipped; any other build is marked as not a release.
+if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+    info_version=${GITHUB_REF_NAME#v}
+else
+    info_version=${BOSSRUSH_HELPER_VERSION:-0.0.0-dev}
+fi
 info_build=1
 app="$repo_dir/Dist/DeskRaidHelper.app"
 
