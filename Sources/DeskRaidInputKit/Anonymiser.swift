@@ -14,9 +14,9 @@ import Foundation
 ///   the strokes they matched before;
 /// * Space, Return, Tab, Delete, Esc, the arrows, the navigation keys, the F-keys and the modifier
 ///   keys pass through untouched: the game reads them by name and none of them is a letter;
-/// * a letter held with Command or Control passes through as itself — the game's only
-///   letter-literal conditions are those chords (⌘Z, ⌃W …). Option and Shift do not exempt, so ⌥E
-///   and ⇧E stay anonymous.
+/// * a letter held with Command or Control becomes its chord's class — the game's only
+///   letter-literal conditions are those chords (⌘Z, ⌃W …), so the letter itself stays behind and
+///   the class carries the meaning. Option and Shift do not exempt, so ⌥E and ⇧E stay anonymous.
 ///
 /// One instance per input stream: the block counter is state. A stroke that is not an anonymisable
 /// letter (a click, a gesture, a digit, an exempt chord) leaves the block untouched, because a
@@ -92,14 +92,15 @@ public nonisolated struct Anonymiser {
     ///
     /// A letter becomes its group's representative for the current block, a key name becomes
     /// itself (`.literal`), a digit, punctuation mark or other printable becomes its fixed mask
-    /// (`.masked`), and a letter held with Command or Control becomes itself (`.shortcut`). A
-    /// stroke with no label — a click, a gesture, an unnamed key — keeps it empty.
+    /// (`.masked`), and a letter held with Command or Control becomes its chord's class
+    /// (`.shortcut`). A stroke with no label — a click, a gesture, an unnamed key — keeps it empty.
     public mutating func anonymise(_ raw: RawStroke) -> SentStroke {
         guard let label = raw.label else { return SentStroke(raw, label: nil) }
 
         if raw.kind == .keyDown, let pressed = Self.letter(of: label) {
             guard raw.modifiers.intersection([.command, .control]).isEmpty else {
-                return SentStroke(raw, label: .shortcut(pressed.letter))
+                return SentStroke(raw, label: .shortcut(ShortcutClass(letter: pressed.letter,
+                                                                      modifiers: raw.modifiers)))
             }
             if lettersInBlock >= Anonymiser.blockLength { reshuffle() }
             lettersInBlock += 1

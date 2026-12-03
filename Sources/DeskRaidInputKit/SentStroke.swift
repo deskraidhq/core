@@ -31,10 +31,11 @@ public nonisolated struct SentStroke: Equatable, Sendable {
                 isRepeat: Bool = false,
                 isSynthetic: Bool = false,
                 timestamp: TimeInterval = 0) {
-        // The one case that carries a pressed letter must carry the chord that exempts it.
+        // A shortcut label is a chord, and a chord is Command or Control held: the class is not
+        // enough to re-derive the chord, so the modifier must still be there.
         if case .shortcut = label {
             precondition(!modifiers.intersection([.command, .control]).isEmpty,
-                         "a .shortcut label needs Command or Control held: that chord is the only path a letter reaches the game on")
+                         "a .shortcut label needs Command or Control held: that chord is the only path a shortcut class reaches the game on")
         }
         self.kind = kind
         self.label = label
@@ -56,8 +57,53 @@ public nonisolated struct SentStroke: Equatable, Sendable {
     }
 }
 
+/// The coarse class of a ⌘/⌃ chord, in place of the letter that was held. `Anonymiser.anonymise`
+/// reduces a letter held with Command or Control to one of these, so the game reads `.undo`,
+/// `.close`, `.clipboard`, `.find` or `.other` and the letter itself never leaves the helper.
+///
+/// The mapping is the game's chord conditions written once (`Docs/InputPrivacy.md`): `⌘Z` is the
+/// one undo, `⌘W` the one close, `⌘C`/`⌘X`/`⌘V` the clipboard, `⌘F`/`⌘G`/`⌃F` find, and every
+/// other ⌘/⌃ letter `other`. A class that names a chord rather than a letter is what lets those
+/// conditions survive anonymity without the letter.
+public nonisolated enum ShortcutClass: String, Equatable, Sendable {
+
+    /// `⌘Z` — undo.
+    case undo
+    /// `⌘W` — close the window.
+    case close
+    /// `⌘C`, `⌘X`, `⌘V` — cut, copy and paste.
+    case clipboard
+    /// `⌘F`, `⌘G`, `⌃F` — find.
+    case find
+    /// Any other letter held with ⌘ or ⌃.
+    case other
+
+    /// The class the chord of `letter` with `modifiers` spells. This is the one place a chord
+    /// letter is read; it returns a class, so the letter stays inside the anonymiser.
+    public init(letter: Character, modifiers: InputStroke.Modifiers) {
+        let command = modifiers.contains(.command)
+        if command {
+            switch letter {
+            case "Z": self = .undo
+            case "W": self = .close
+            case "C", "X", "V": self = .clipboard
+            case "F", "G": self = .find
+            default: self = .other
+            }
+        } else if letter == "F", modifiers.contains(.control) {
+            self = .find
+        } else {
+            self = .other
+        }
+    }
+
+    /// The name on the wire and in `SentLabel.label`.
+    public var name: String { rawValue }
+}
+
 /// The label a `SentStroke` may carry. Four cases, one per way a key can reach the game, so there
-/// is no case that holds a pressed letter except the one that is meant to.
+/// is no case that holds a pressed letter: a letter is a `group`, a key name a `literal`, a ⌘/⌃
+/// chord its `ShortcutClass`, and a replaced character a `masked` label.
 public nonisolated enum SentLabel: Equatable, Sendable {
 
     /// A letter, shown as its `LetterGroup`'s representative for the current block: which letter
@@ -67,9 +113,10 @@ public nonisolated enum SentLabel: Equatable, Sendable {
     /// A key the game reads by name, passed through untouched and faithful to what was pressed.
     case literal(ExemptKey)
 
-    /// A letter held with Command or Control. The game's only letter-literal conditions are those
-    /// chords (`⌘Z`, `⌃W` …), so this is the one path a pressed letter reaches the game on.
-    case shortcut(Character)
+    /// A letter held with Command or Control, reduced to the class of chord it spells — never the
+    /// letter. The game reads `.undo`, `.close`, `.clipboard`, `.find` and `.other`, which is
+    /// every letter-literal condition it has, expressed without the letter.
+    case shortcut(ShortcutClass)
 
     /// A character that was pressed and replaced by a fixed label. Its opposite: the value is not
     /// what was pressed, and the type says so.
@@ -81,7 +128,7 @@ public nonisolated enum SentLabel: Equatable, Sendable {
         switch self {
         case .group(let representative): return String(representative.letter)
         case .literal(let key): return key.label
-        case .shortcut(let letter): return String(letter)
+        case .shortcut(let chord): return chord.name
         case .masked(let masked): return masked.label
         }
     }

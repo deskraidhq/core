@@ -32,8 +32,10 @@ import Foundation
 /// ```
 ///
 /// A `stroke` event's `label` is one of `{"group":…}`, `{"literal":…}`, `{"shortcut":…}` or
-/// `{"masked":…}`, and `null` for a stroke that has no label at all (a click, a gesture). There is
-/// no event that carries the letter that was pressed, in any mode.
+/// `{"masked":…}`, and `null` for a stroke that has no label at all (a click, a gesture). A
+/// `shortcut` value is the chord's coarse class (`undo`, `close`, `clipboard`, `find`, `other`),
+/// never the letter held: `modifiers` carries the ⌘/⌃ bit. There is no event that carries the
+/// letter that was pressed, in any mode.
 ///
 /// `kind` is one string: `keyDown`, `flagsChanged`, `click.left`, `click.right`,
 /// `click.other.<n>`, `gesture.discrete`, `gesture.scroll.<phase>.<momentum>`. `modifiers` is
@@ -192,7 +194,7 @@ private nonisolated enum Wire {
         switch label {
         case .group(let representative): return ["group": String(representative.letter)]
         case .literal(let key): return ["literal": key.label]
-        case .shortcut(let letter): return ["shortcut": String(letter)]
+        case .shortcut(let chord): return ["shortcut": chord.name]
         case .masked(let masked): return ["masked": masked.label]
         }
     }

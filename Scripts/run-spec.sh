@@ -38,7 +38,7 @@ fi
 print "$out" | grep -E 'distinct states' | tail -1
 
 failures=0
-for flaw in letters reshuffle mdm paused consent; do
+for flaw in letters reshuffle mdm paused consent shortcut socketwrite; do
     out=$(tlc "$spec/broken-$flaw.cfg" 2>&1) || true
     violated=$(print "$out" | grep -o 'Invariant [A-Za-z]* is violated' | head -1)
     if [[ -z "$violated" ]]; then

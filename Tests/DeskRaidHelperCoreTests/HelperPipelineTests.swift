@@ -24,11 +24,11 @@ final class HelperPipelineTests: XCTestCase {
         XCTAssertNil(output.batch)
     }
 
-    func testACommandChordIsTheOnlyPathALetterReachesTheGame() throws {
+    func testACommandChordReachesTheGameAsItsClass() throws {
         var pipeline = HelperPipeline()
         let output = pipeline.reduce(key("C", .command), from: "com.apple.Terminal")
         let label = try XCTUnwrap(output.stroke?.label)
-        XCTAssertEqual(label, .shortcut("C"))
+        XCTAssertEqual(label, .shortcut(.clipboard))
         XCTAssertTrue(try XCTUnwrap(output.stroke).isShortcut)
     }
 
