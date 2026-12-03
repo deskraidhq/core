@@ -2,8 +2,8 @@ import XCTest
 @testable import DeskRaidInputKit
 
 /// The type half of the privacy boundary: a keystroke reaches the game as one of four labels, and
-/// the letter that was pressed is representable in none of them — except the ⌘/⌃ exemption the
-/// game's chords need.
+/// the letter that was pressed is representable in none of them — a ⌘/⌃ chord reaches the game as
+/// its class, never the letter.
 final class SentStrokeTests: XCTestCase {
 
     // MARK: - Building blocks
@@ -70,7 +70,7 @@ final class SentStrokeTests: XCTestCase {
         }
     }
 
-    func testCommandAndControlLettersArriveAsShortcuts() {
+    func testCommandAndControlLettersArriveAsTheirChordClass() {
         var anonymiser = makeAnonymiser()
         let held: [InputStroke.Modifiers] = [.command, .control, [.command, .control],
                                              [.command, .shift], [.control, .option]]
@@ -78,16 +78,17 @@ final class SentStrokeTests: XCTestCase {
             for letter in group.letters {
                 for modifiers in held {
                     let stroke = anonymiser.anonymise(raw(String(letter), modifiers))
-                    XCTAssertEqual(stroke.label, SentLabel.shortcut(letter),
+                    let expected = ShortcutClass(letter: letter, modifiers: modifiers)
+                    XCTAssertEqual(stroke.label, SentLabel.shortcut(expected),
                                    "\(letter) with \(modifiers)")
-                    XCTAssertEqual(stroke.label?.label, String(letter))
+                    XCTAssertEqual(stroke.label?.label, expected.name)
                     XCTAssertTrue(stroke.isShortcut)
                     // The invariant the type enforces: a shortcut label always carries the chord.
                     XCTAssertFalse(stroke.modifiers.intersection([.command, .control]).isEmpty)
                 }
             }
         }
-        XCTAssertEqual(anonymiser.blockNumber, 1, "an exempt chord must not advance the block")
+        XCTAssertEqual(anonymiser.blockNumber, 1, "a chord must not advance the block")
         XCTAssertEqual(anonymiser.lettersInBlock, 0)
     }
 

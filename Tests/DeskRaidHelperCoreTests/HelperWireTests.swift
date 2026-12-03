@@ -74,7 +74,7 @@ final class HelperWireTests: XCTestCase {
         XCTAssertEqual(try label(.group(XCTUnwrap(Representative(group: .qpy, letter: "Q")))), ["group": "Q"])
         XCTAssertEqual(try label(.literal(.space)), ["literal": "Space"])
         XCTAssertEqual(try label(.literal(.function(4))), ["literal": "F4"])
-        XCTAssertEqual(try label(.shortcut("Z"), modifiers: .command), ["shortcut": "Z"])
+        XCTAssertEqual(try label(.shortcut(.undo), modifiers: .command), ["shortcut": "undo"])
         XCTAssertEqual(try label(.masked(.digit)), ["masked": "1"])
         XCTAssertEqual(try label(.masked(.punctuation)), ["masked": "."])
         XCTAssertEqual(try label(.masked(.other)), ["masked": "altro"])

@@ -53,7 +53,7 @@ final class AnonymiserTests: XCTestCase {
         }
     }
 
-    func testCommandAndControlLettersAreExempt() {
+    func testCommandAndControlLettersBecomeTheirChordClass() {
         var anonymiser = makeAnonymiser()
         let held: [InputStroke.Modifiers] = [
             .command, .control, [.command, .control], [.command, .shift], [.control, .option]
@@ -62,11 +62,15 @@ final class AnonymiserTests: XCTestCase {
             for letter in group.letters {
                 for modifiers in held {
                     let stroke = key(String(letter), modifiers)
-                    XCTAssertEqual(anonymiser.anonymise(stroke), stroke, "\(letter) with \(modifiers)")
+                    let anonymised = anonymiser.anonymise(stroke)
+                    XCTAssertEqual(anonymised.label,
+                                   ShortcutClass(letter: letter, modifiers: modifiers).name,
+                                   "\(letter) with \(modifiers)")
+                    XCTAssertEqual(anonymised.modifiers, modifiers)
                 }
             }
         }
-        XCTAssertEqual(anonymiser.lettersInBlock, 0, "an exempt chord must not advance the block")
+        XCTAssertEqual(anonymiser.lettersInBlock, 0, "a chord must not advance the block")
     }
 
     func testOptionAndShiftLettersStayAnonymous() {
@@ -261,10 +265,11 @@ final class AnonymiserTests: XCTestCase {
                            "\(label) with \(modifiers)")
         }
         // Exemption and #58's shortcut flag answer different questions: ⌥E is anonymised and still
-        // a shortcut, ⇧E is anonymised and not one, ⌘E is exempt and one.
+        // a shortcut, ⇧E is anonymised and not one, ⌘E is reduced to its chord class and still one.
         XCTAssertTrue(anonymiser.anonymise(key("E", .option)).isShortcut)
         XCTAssertFalse(anonymiser.anonymise(key("E", .shift)).isShortcut)
-        XCTAssertEqual(anonymiser.anonymise(key("E", .command)), key("E", .command))
+        XCTAssertEqual(anonymiser.anonymise(key("E", .command)).label, ShortcutClass.other.name)
+        XCTAssertTrue(anonymiser.anonymise(key("E", .command)).isShortcut)
     }
 
     // MARK: - Statistical
