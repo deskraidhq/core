@@ -16,8 +16,6 @@ final class HelperWireTests: XCTestCase {
 
     func testTheFourRequestsAreReadFromTheDocumentedLines() {
         XCTAssertEqual(HelperRequest(line: #"{"request":"status"}"#), .status)
-        XCTAssertEqual(HelperRequest(line: #"{"request":"setLetters","on":true}"#), .setLetters(true))
-        XCTAssertEqual(HelperRequest(line: #"{"request":"setLetters","on":false}"#), .setLetters(false))
         XCTAssertEqual(HelperRequest(line: #"{"request":"pause list"}"#), .pauseList(asking: nil))
         XCTAssertEqual(HelperRequest(line: #"{"request":"pause list","app":"com.1password.1password"}"#),
                        .pauseList(asking: "com.1password.1password"))
@@ -128,20 +126,8 @@ final class HelperWireTests: XCTestCase {
         XCTAssertEqual(json["tapRunning"] as? Bool, true)
     }
 
-    func testEveryModeHasItsOwnStringAndThereAreFour() throws {
-        let strings = try HelperMode.allCases.map { mode -> String in
-            let json = try object(HelperReply.setLetters(mode).line)
-            return try XCTUnwrap(json["mode"] as? String)
-        }
-        XCTAssertEqual(strings, ["off", "on", "paused", "mdmBlocked"])
-    }
-
-    func testASetLettersReplyCarriesOnlyTheResultingMode() throws {
-        let json = try object(HelperReply.setLetters(.on).line)
-
-        XCTAssertEqual(Set(json.keys), ["reply", "mode"])
-        XCTAssertEqual(json["reply"] as? String, "setLetters")
-        XCTAssertEqual(json["mode"] as? String, "on")
+    func testEveryModeHasItsOwnStringAndThereAreFour() {
+        XCTAssertEqual(HelperMode.allCases.map(\.rawValue), ["off", "on", "paused", "mdmBlocked"])
     }
 
     func testAPauseListReplyNamesNoAppUnlessOneWasAsked() throws {
@@ -178,21 +164,67 @@ final class HelperWireTests: XCTestCase {
                        .setPauseList(["com.apple.Terminal"]))
         XCTAssertNil(HelperRequest(line: #"{"request":"set pause list"}"#), "the list is required")
 
-        var session = HelperSession(managedKeys: { ManagedKeys() })
+        let session = HelperSession(managedKeys: { ManagedKeys() })
         guard case .setPauseList(let apps) = session.handle(HelperRequest.setPauseList(["com.apple.Terminal"])) else {
             return XCTFail("an edit must be answered with the list in force")
         }
-        XCTAssertEqual(apps, ["com.apple.terminal"], "identifiers are normalised")
+        XCTAssertTrue(apps.contains("com.apple.terminal"), "the player's own entries are normalised and kept")
+        XCTAssertEqual(Set(apps), Set(PauseList.protectedBundleIdentifiers + ["com.apple.terminal"]),
+                       "the protected families come back with every edit")
         XCTAssertFalse(session.handle(.pauseList(asking: "com.apple.Terminal")) == nil)
 
         // A managed list overrides the player's edit: the forced list is applied through the pipeline,
         // so an edit cannot un-pause an app IT insists on.
-        var forcedSession = HelperSession(
+        let forcedSession = HelperSession(
             managedKeys: { ManagedKeys(pausedApps: ["com.1password.1password"]) })
         _ = forcedSession.handle(HelperRequest.setPauseList(["com.apple.Terminal"]))
         guard case .pauseList(let forced, _) = forcedSession.handle(.pauseList(asking: nil)) else {
             return XCTFail("the list must still answer")
         }
         XCTAssertEqual(forced, ["com.1password.1password"], "IT's list wins over the player's edit")
+    }
+}
+
+/// #126: the socket has no peer authentication, so a list it receives may add to the player's
+/// pauses and may never take a password manager or a VPN client out of them.
+final class PauseListProtectionTests: XCTestCase {
+
+    private func key(_ label: String) -> RawStroke {
+        RawStroke(kind: .keyDown, label: label, modifiers: [])
+    }
+
+    func testAnEditCannotUnpauseAProtectedApp() throws {
+        let session = HelperSession(managedKeys: { ManagedKeys() })
+        XCTAssertEqual(session.record(key("A"), from: "com.1password.1password"), [],
+                       "a vault key never leaves by default")
+
+        // The attack: send a list that omits the vault.
+        guard case .setPauseList(let apps) = session.handle(.setPauseList(["com.apple.Terminal"])) else {
+            return XCTFail("an edit must be answered")
+        }
+        XCTAssertTrue(apps.contains("com.1password.1password"), "the vault is still paused after the edit")
+        XCTAssertEqual(session.record(key("A"), from: "com.1password.1password"), [],
+                       "the vault stays quiet: the edit could not strip its protection")
+    }
+
+    func testAnEditMayStillAddAndRemoveThePlayersOwnApps() {
+        let session = HelperSession(managedKeys: { ManagedKeys() })
+        _ = session.handle(.setPauseList(["com.example.one", "com.example.two"]))
+        _ = session.handle(.setPauseList(["com.example.two"]))
+
+        guard case .pauseList(let apps, let asked)? = Optional(session.handle(.pauseList(asking: "com.example.two")))
+        else { return XCTFail("the list must answer") }
+        XCTAssertTrue(apps.contains("com.example.two"))
+        XCTAssertFalse(apps.contains("com.example.one"), "the player's own extras are theirs to remove")
+        XCTAssertEqual(asked, PausedApp(app: "com.example.two", paused: true))
+    }
+
+    func testAForcedListStillReplacesEverything() {
+        // A profile is the administrator's authority, not a socket edit: it may drop the vault.
+        let forced = HelperSession(managedKeys: { ManagedKeys(pausedApps: ["com.example.only"]) })
+        guard case .pauseList(let apps, _) = forced.handle(.pauseList(asking: nil)) else {
+            return XCTFail("the list must answer")
+        }
+        XCTAssertEqual(apps, ["com.example.only"])
     }
 }

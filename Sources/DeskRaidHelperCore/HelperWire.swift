@@ -8,7 +8,6 @@ import Foundation
 /// app, which is the same request:
 /// ```
 /// {"request":"status"}
-/// {"request":"setLetters","on":true}
 /// {"request":"pause list"}
 /// {"request":"pause list","app":"com.1password.1password"}
 /// {"request":"set pause list","apps":["com.1password.1password",…]}
@@ -19,7 +18,6 @@ import Foundation
 /// with the last one, which carries no input data:
 /// ```
 /// {"reply":"status","mode":"off","version":"0.1.0","tapRunning":false}
-/// {"reply":"setLetters","mode":"on"}
 /// {"reply":"pause list","apps":["com.1password.1password",…]}
 /// {"reply":"pause list","apps":[…],"app":"com.apple.Terminal","paused":false}
 /// {"reply":"own windows","windows":[]}
@@ -45,11 +43,12 @@ import Foundation
 /// The `batch` object is `KeyCountBatch`'s own `Codable` shape, written out by hand so one line has
 /// one encoder.
 
-/// A request the app may send. `init?(line:)` accepts exactly the five lines above (the pause list
-/// with and without an app name) and `nil` for anything else.
+/// A request the app may send. `init?(line:)` accepts exactly the lines above (the pause list with
+/// and without an app name) and `nil` for anything else — including `setLetters`, which was a
+/// request until #126: the socket cannot authenticate its caller, so it carries no power to change
+/// what is captured, and a line that asks for the switch is answered with the error reply.
 public nonisolated enum HelperRequest: Equatable, Sendable {
     case status
-    case setLetters(Bool)
     /// The list, and the app whose entry the caller wants answered — `nil` for the list alone.
     case pauseList(asking: String?)
     /// The player's edit of the pause list. A forced `PausedApps` still wins, in the pause list's own
@@ -65,9 +64,6 @@ public nonisolated enum HelperRequest: Equatable, Sendable {
         switch name {
         case "status":
             self = .status
-        case "setLetters":
-            guard let on = object["on"] as? Bool else { return nil }
-            self = .setLetters(on)
         case "pause list":
             self = .pauseList(asking: object["app"] as? String)
         case "set pause list":
@@ -108,7 +104,6 @@ public nonisolated struct PausedApp: Equatable, Sendable {
 
 public nonisolated enum HelperReply: Equatable, Sendable {
     case status(HelperStatus)
-    case setLetters(HelperMode)
     /// The list in force; `asked` is present only when the request named an app.
     case pauseList(apps: [String], asked: PausedApp?)
     /// The list in force after an edit — the player's, or IT's when one is forced.
@@ -123,8 +118,6 @@ public nonisolated enum HelperReply: Equatable, Sendable {
         case .status(let status):
             return Wire.line(["reply": "status", "mode": status.mode.rawValue,
                               "version": status.version, "tapRunning": status.isTapRunning])
-        case .setLetters(let mode):
-            return Wire.line(["reply": "setLetters", "mode": mode.rawValue])
         case .pauseList(let apps, let asked):
             var fields: [String: Any] = ["reply": "pause list", "apps": apps]
             if let asked {

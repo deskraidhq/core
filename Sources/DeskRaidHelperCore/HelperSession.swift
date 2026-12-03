@@ -21,28 +21,24 @@ public nonisolated final class HelperSession: @unchecked Sendable {
     private let lock = NSLock()
     private let managedKeys: () -> ManagedKeys
     private let ownWindows: () -> [Int]
-    private let onConsentRequired: () -> Void
 
     private var pipeline: HelperPipeline
     private var clients = 0
     private var tapRunning = false
 
     /// `pipeline` is the helper's whole state; `managedKeys` is re-read on every request, so a
-    /// forced value wins over a request without a restart. `ownWindows` and `onConsentRequired` are
-    /// the two things the session cannot know: the helper's window numbers, and how this build asks
-    /// the player for consent.
+    /// forced value wins over a request without a restart. `ownWindows` is the one thing the session
+    /// cannot know: the helper's window numbers.
     public init(pipeline: HelperPipeline = HelperPipeline(),
                 managedKeys: @escaping () -> ManagedKeys = {
                     ManagedKeys.read(from: SystemManagedPreferences())
                 },
                 ownWindows: @escaping () -> [Int] = { [] },
-                onConsentRequired: @escaping () -> Void = {},
                 version: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
                                    ?? "0.0.0") {
         self.pipeline = pipeline
         self.managedKeys = managedKeys
         self.ownWindows = ownWindows
-        self.onConsentRequired = onConsentRequired
         self.version = version
         // No client has connected yet.
         reconcilePause()
@@ -74,44 +70,37 @@ public nonisolated final class HelperSession: @unchecked Sendable {
     /// helper without the Input Monitoring grant starts, serves the channel and says `false`.
     public func setTapRunning(_ running: Bool) { locked { tapRunning = running } }
 
-    /// One of the four requests, answered. The managed keys are re-read first, so
-    /// `setLetters(true)` under a forced `DisableLetters` is refused instead of remembered as on.
+    /// One of the requests, answered. The managed keys are re-read first, so a forced value wins over
+    /// whatever the caller asked.
     public func handle(_ request: HelperRequest) -> HelperReply {
         // A window-list query goes to the window server, not to the lock, and is asked for before
         // the lock is taken so a captured stroke is never held up behind it.
         let windows = request == .ownWindows ? ownWindows() : []
 
-        let (reply, consentRequired) = locked { () -> (HelperReply, Bool) in
+        let reply = locked { () -> HelperReply in
             // The managed keys are re-read per request, not per stroke: a forced value wins over
             // this request, and a stroke is never held up behind a preferences read.
             pipeline.apply(managedKeys())
             reconcilePause()
             switch request {
             case .ownWindows:
-                return (.ownWindows(windows), false)
+                return .ownWindows(windows)
             case .status:
-                return (.status(HelperStatus(mode: pipeline.mode, version: version,
-                                             isTapRunning: tapRunning)), false)
-            case .setLetters(let on):
-                let change = pipeline.setLetters(on)
-                return (.setLetters(change.mode), change.consentRequired)
+                return .status(HelperStatus(mode: pipeline.mode, version: version,
+                                            isTapRunning: tapRunning))
             case .pauseList(let asking):
                 let list = pipeline.pausedApps
-                return (.pauseList(apps: list.bundleIdentifiers.sorted(),
-                                   asked: asking.map { PausedApp(app: $0, paused: list.contains($0)) }),
-                        false)
+                return .pauseList(apps: list.bundleIdentifiers.sorted(),
+                                  asked: asking.map { PausedApp(app: $0, paused: list.contains($0)) })
             case .setPauseList(let apps):
                 // The player's list replaces theirs, but a managed `PausedApps` still overrides it:
                 // `PauseList.replacing(with:)` is what applies the forced value, so an edit cannot
                 // un-pause an app IT insists on keeping quiet.
                 pipeline.replacePauseList(with: apps)
                 let list = pipeline.pausedApps
-                return (.setPauseList(list.bundleIdentifiers.sorted()), false)
+                return .setPauseList(list.bundleIdentifiers.sorted())
             }
         }
-        // Consent is asked once, outside the lock: `ModeMachine` decided it on the genuine
-        // off → on, and asking may take as long as the prompt does.
-        if consentRequired { onConsentRequired() }
         return reply
     }
 

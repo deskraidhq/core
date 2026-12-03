@@ -28,6 +28,12 @@ public nonisolated struct PauseList: Equatable, Sendable {
         "com.privateinternetaccess.vpn"     // Private Internet Access: connection and credentials.
     ]
 
+    /// The families no edit may drop: the socket accepts a pause list from any local process (it has
+    /// no peer authentication), so a client that is not the app must not be able to un-pause the
+    /// secret fields by sending a shorter list (#126). A forced `PausedApps` is a profile and may
+    /// replace them; a player or a stranger may not.
+    public static let protectedBundleIdentifiers = defaultBundleIdentifiers
+
     /// The list a player starts with.
     public static let standard = PauseList(defaultBundleIdentifiers)
 
@@ -58,6 +64,15 @@ public nonisolated struct PauseList: Equatable, Sendable {
     public mutating func remove(_ bundleIdentifier: String) -> Bool {
         guard let key = Self.normalised(bundleIdentifier) else { return false }
         return bundleIdentifiers.remove(key) != nil
+    }
+
+    /// This list with the protected families added back, for the one path that takes a list from an
+    /// unauthenticated client: `set pause list` may add apps and remove the player's own extras, and
+    /// may never remove a password manager or a VPN client (#126).
+    public func addingProtected() -> PauseList {
+        var combined = self
+        for identifier in PauseList.protectedBundleIdentifiers { combined.insert(identifier) }
+        return combined
     }
 
     /// The managed list when it is forced, the player's own list otherwise. A forced empty list is
