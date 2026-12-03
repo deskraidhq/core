@@ -29,7 +29,7 @@ public nonisolated struct Anonymiser {
     /// completes — and 64 is short on purpose. The mapping is the only thread tying a
     /// representative back to a letter, and a window of collapsed text is what a solver scores
     /// against English: a few dozen letters of it is comfortable for an n-gram attack, a handful
-    /// is not. Shorter costs nothing, because a reshuffle is 11 weighted draws and no game rule
+    /// is not. Shorter costs nothing, because a reshuffle is 8 weighted draws and no game rule
     /// reads a representative as anything but its group. At an ordinary typing speed a block
     /// turns over about every 20 seconds.
     public static let blockLength = 64

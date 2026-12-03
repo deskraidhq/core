@@ -210,7 +210,7 @@ final class AnonymiserTests: XCTestCase {
         let stroke = InputStroke(kind: .keyDown, label: "E", modifiers: [.option],
                                  isRepeat: true, isSynthetic: true, timestamp: 12.5)
         let anonymised = anonymiser.anonymise(stroke)
-        XCTAssertEqual(anonymised.label, String(anonymiser.representative(for: .eio)))
+        XCTAssertEqual(anonymised.label, String(anonymiser.representative(for: .eiou)))
         XCTAssertEqual(anonymised.kind, stroke.kind)
         XCTAssertEqual(anonymised.modifiers, stroke.modifiers)
         XCTAssertTrue(anonymised.isRepeat)

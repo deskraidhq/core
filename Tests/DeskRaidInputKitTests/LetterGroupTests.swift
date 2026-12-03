@@ -1,12 +1,12 @@
 import XCTest
 @testable import DeskRaidInputKit
 
-/// The 11 groups and the two invariants that make them safe for the game's letter conditions:
+/// The 8 groups and the two invariants that make them safe for the game's letter conditions:
 /// every group is single-row and single-vowel-class.
 final class LetterGroupTests: XCTestCase {
 
-    func testTheElevenGroupsCoverTheTwentySixLettersOnce() {
-        XCTAssertEqual(LetterGroup.allCases.count, 11)
+    func testTheEightGroupsCoverTheTwentySixLettersOnce() {
+        XCTAssertEqual(LetterGroup.allCases.count, 8)
         let placed = LetterGroup.allCases.flatMap { $0.letters }
         XCTAssertEqual(placed.count, 26)
         XCTAssertEqual(placed.sorted(), Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
@@ -15,10 +15,9 @@ final class LetterGroupTests: XCTestCase {
     /// The table from the privacy plan, spelled out: an edit to either side has to agree with this.
     func testTheGroupTableMatchesThePlan() {
         let expected: [(letters: String, row: KeyboardRow, vowelClass: VowelClass)] = [
-            ("EIO", .top, .vowel), ("U", .top, .vowel), ("T", .top, .consonant),
-            ("QPY", .top, .consonant), ("WR", .top, .consonant),
+            ("EIOU", .top, .vowel), ("QPY", .top, .consonant), ("TWR", .top, .consonant),
             ("A", .home, .vowel), ("SDFHL", .home, .consonant), ("GJK", .home, .consonant),
-            ("N", .bottom, .consonant), ("ZXVB", .bottom, .consonant), ("CM", .bottom, .consonant)
+            ("ZXVB", .bottom, .consonant), ("NCM", .bottom, .consonant)
         ]
         XCTAssertEqual(LetterGroup.allCases.count, expected.count)
         for (group, row) in zip(LetterGroup.allCases, expected) {

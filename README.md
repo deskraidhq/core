@@ -67,8 +67,11 @@ a chosen trade-off, not an oversight.
   though it cannot learn *which* letter. Held pauses, typing speed and conversation breaks are visible.
 - **Word lengths.** Space and Return are passed through unchanged, because the game reads them by name. A sequence of
   anonymised letters ending at Space therefore preserves word lengths and line structure.
-- **Counts per group per block.** A block reports how many letters came from each group — that is what lets per-key
-  totals survive — so the *distribution across the 11 groups* is visible, never the letters inside a group.
+- **`A` is not hidden.** The anonymiser has 8 groups, and `A` is a group of one: it is the only vowel on the home row,
+  so no other group can hold it without breaking the game's row and vowel rules. Every `A` arrives as `A`.
+- **Per-letter totals.** Every 500 key presses the helper delivers a true A–Z count (that is what feeds the
+  per-key stats), so your overall letter frequencies are visible to whoever reads the socket. Their order is not,
+  but together with the group stream and the timing it narrows a guess (#127, still open).
 - **DeskRaid's own windows.** The helper ignores input aimed at the game's own windows (so clicking the game does not
   strike). It has to identify those windows to do it, which means it knows they exist.
 - **The migration exception.** If the app ships the silent "letters on" migration for existing players, those installs
