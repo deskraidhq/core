@@ -18,7 +18,7 @@ This repository currently holds one SwiftPM package:
 
 | Direction | Message | Carries |
 |---|---|---|
-| helper → app | `stroke` | a reduced `SentStroke`: `group` representative, exempt `literal` key name, `shortcut` letter while ⌘ or ⌃ is held, or a `masked` fixed label |
+| helper → app | `stroke` | a reduced `SentStroke`: `group` representative, exempt `literal` key name, `shortcut` chord class (`undo`/`close`/`clipboard`/`find`/`other`), or a `masked` fixed label |
 | helper → app | `counts` | a `KeyCountBatch`: sequence, every labelled press in the window, per-letter totals |
 | app → helper | `status` | mode (`off`/`on`/`paused`/`mdmBlocked`), version, whether the tap runs |
 | app → helper | `pause list` | app names, and whether a named app is paused |
@@ -26,8 +26,8 @@ This repository currently holds one SwiftPM package:
 | app → helper | `own windows` | the helper's own window numbers |
 
 No request returns raw input, and no event carries the letter that was pressed. That is not a policy the helper
-follows: `SentLabel` has no case for a live letter outside a held chord, and `KeyCountBatch` holds totals only, so the
-capability does not exist to be misused.
+follows: `SentLabel` has no case for a live letter at all — a ⌘/⌃ chord carries only its class — and `KeyCountBatch`
+holds totals only, so the capability does not exist to be misused.
 
 The helper runs sandboxed with no network entitlement. It does not verify the caller's signature: macOS refuses
 cross-process code inspection to a sandboxed process (both `SecCode` attribute lookups answer `100001`, `proc_pidpath`
@@ -90,7 +90,7 @@ swift test                       # the package and the helper's rules
 Scripts/build-helper-bundle.sh   # assembles and signs Dist/DeskRaidHelper.app
 Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app   # must allow the sandbox and this group only
 shasum -a 256 DeskRaidHelper-*.zip   # compare with the .sha256 published beside it
-mise run spec:input              # TLC over the design, including five deliberately broken variants
+mise run spec:input              # TLC over the design, including seven deliberately broken variants
 ```
 
 For a released helper, `codesign -dvvv` should show the DeskRaid team, `codesign -d --entitlements -` should show

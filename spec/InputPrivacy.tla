@@ -18,16 +18,26 @@
 (*   "none"      the design as specified                                     *)
 (*   "letters"   forward a raw letter (the pre-fix design, while `on`)       *)
 (*   "reshuffle" redraw the mapping in the middle of a block                 *)
-(*   "mdm"       let a request win over the managed block                    *)
+(*   "mdm"       let the player's own setting win over the managed block     *)
 (*   "paused"    emit a stroke for an app the player paused                  *)
 (*   "consent"   raise the consent prompt when nobody asked and nobody is    *)
 (*               connected                                                   *)
+(*   "shortcut"  send the pressed letter for a ⌘/⌃ chord                      *)
+(*   "socketwrite" let a socket edit of the pause list drop a protected app  *)
+(*                                                                           *)
+(* Who writes matters. The socket carries no letters switch and no managed   *)
+(* flag: it can only edit the pause list, and that edit is additive, so it   *)
+(* may never remove a protected family (#126). SetLetters, SetManaged and    *)
+(* SetClient are the player's setting and the environment, unreachable from  *)
+(* the socket. A model that cannot say who wrote cannot see that leak, the   *)
+(* way a model with no shortcut case could not see #125.                     *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS BlockLength,     \* anonymised letters per block
           Apps,            \* apps a stroke can come from
           PausedByDefault, \* apps paused before the player edits the list
+          Protected,       \* app families no edit of the list may un-pause
           FLAW
 
 Groups == {"g1", "g2", "g3"}
@@ -68,9 +78,10 @@ DerivedFrom(m, c, r) ==
 
 TypeOK ==
   /\ mode \in {"off", "on", "paused", "mdmBlocked"}
-  /\ sent \in {"none", "reduced", "letter"}
+  /\ sent \in {"none", "reduced", "shortcut", "letter"}
   /\ sentApp \in Apps \cup {"none"}
   /\ paused \subseteq Apps
+  /\ Protected \subseteq PausedByDefault
   /\ mapping \in Mappings
   /\ frozen \in Mappings
   /\ inBlock \in 0..BlockLength
@@ -109,6 +120,24 @@ Stroke(app) ==
   /\ asked' = FALSE
 
 (***************************************************************************)
+(* A ⌘/⌃ chord from an app. The design sends the chord's coarse class —      *)
+(* which names no letter — while the "shortcut" flaw sends the letter the    *)
+(* chord was made of: the path #125 closes.                                  *)
+(***************************************************************************)
+Shortcut(app) ==
+  /\ client
+  /\ mode # "mdmBlocked"
+  /\ LET quiet == app \in paused /\ FLAW # "paused"
+         kind  == IF quiet THEN "none"
+                  ELSE IF FLAW = "shortcut" THEN "letter"
+                  ELSE "shortcut"
+     IN  /\ sent' = kind
+         /\ sentApp' = IF kind = "none" THEN "none" ELSE app
+         /\ sentMode' = mode
+  /\ UNCHANGED <<mode, requested, managed, client, paused, mapping, frozen, inBlock, sentMode>>
+  /\ asked' = FALSE
+
+(***************************************************************************)
 (* The anonymiser's block counter: a letter advances it, and the mapping is   *)
 (* redrawn only when a block completes.                                       *)
 (***************************************************************************)
@@ -136,7 +165,8 @@ MidBlockReshuffle ==
   /\ UNCHANGED <<mode, requested, managed, client, paused, frozen, inBlock, sent, sentApp, sentMode, asked>>
 
 (***************************************************************************)
-(* The switch and the two external facts it interacts with.                   *)
+(* The player's switch and the two external facts it interacts with. None of  *)
+(* these is reachable from the socket.                                         *)
 (***************************************************************************)
 SetLetters(value) ==
   /\ client
@@ -164,8 +194,12 @@ SetClient(value) ==
   /\ asked' = FALSE
   /\ UNCHANGED <<requested, managed, paused, mapping, frozen, inBlock, sent, sentApp, sentMode>>
 
+\* The one write the socket has: an edit of the pause list. It is additive, like
+\* PauseList.addingProtected(): it may add apps and drop the player's own extras,
+\* never a protected family. The "socketwrite" flaw takes the edit as sent.
 SetPaused(app, value) ==
-  /\ paused' = IF value THEN paused \cup {app} ELSE paused \ {app}
+  /\ LET edited == IF value THEN paused \cup {app} ELSE paused \ {app}
+     IN  paused' = IF FLAW = "socketwrite" THEN edited ELSE edited \cup Protected
   /\ mode' = DerivedFrom(managed, client, requested)
   /\ asked' = FALSE
   \* A pause silences the stream, so nothing stale stays on the record.
@@ -176,6 +210,7 @@ SetPaused(app, value) ==
 
 Next ==
   \/ \E app \in Apps : Stroke(app)
+  \/ \E app \in Apps : Shortcut(app)
   \/ AnonLetter
   \/ CompleteBlock
   \/ MidBlockReshuffle
@@ -187,7 +222,7 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 (***************************************************************************)
-(* The five invariants the promise rests on.                                  *)
+(* The six invariants the promise rests on.                                  *)
 (***************************************************************************)
 
 \* LettersOpaque: in no mode did a raw letter leave the helper.
@@ -201,6 +236,12 @@ MdmPrecedence == managed => mode = "mdmBlocked"
 
 \* PausedQuiet: a paused app's stroke produces no event.
 PausedQuiet == sent = "none" \/ sentApp \notin paused
+
+\* ProtectedQuiet: a protected app never produces an event, whatever the list says.
+\* PausedQuiet cannot see the socket leak: once the list is emptied the vault is
+\* not paused, so its stroke arriving is consistent with the list. This one asks
+\* the list the design needs, not the list it has.
+ProtectedQuiet == sent = "none" \/ sentApp \notin Protected
 
 \* RepInGroup: every representative belongs to its group, one per group, and the
 \* mapping does not move inside a block.
