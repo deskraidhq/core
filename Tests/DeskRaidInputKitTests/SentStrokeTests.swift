@@ -223,8 +223,8 @@ final class SentStrokeTests: XCTestCase {
         XCTAssertTrue(sent.isSynthetic)
         XCTAssertEqual(sent.timestamp, stroke.timestamp)
         XCTAssertTrue(sent.isShortcut, "⌥E is anonymous and still a shortcut")
-        XCTAssertEqual(representative(sent.label)?.group, .eio)
-        XCTAssertEqual(representative(sent.label)?.letter, anonymiser.representative(for: .eio))
+        XCTAssertEqual(representative(sent.label)?.group, .eiou)
+        XCTAssertEqual(representative(sent.label)?.letter, anonymiser.representative(for: .eiou))
     }
 
     func testClicksAndGesturesCarryNoLabel() {

@@ -1,12 +1,12 @@
 import XCTest
 @testable import DeskRaidInputKit
 
-/// The 11 groups and the two invariants that make them safe for the game's letter conditions:
+/// The 8 groups and the two invariants that make them safe for the game's letter conditions:
 /// every group is single-row and single-vowel-class.
 final class LetterGroupTests: XCTestCase {
 
     func testTheElevenGroupsCoverTheTwentySixLettersOnce() {
-        XCTAssertEqual(LetterGroup.allCases.count, 11)
+        XCTAssertEqual(LetterGroup.allCases.count, 8)
         let placed = LetterGroup.allCases.flatMap { $0.letters }
         XCTAssertEqual(placed.count, 26)
         XCTAssertEqual(placed.sorted(), Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))

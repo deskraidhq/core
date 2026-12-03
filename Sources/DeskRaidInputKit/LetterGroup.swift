@@ -24,8 +24,12 @@ public nonisolated enum VowelClass: String, Sendable {
     case vowel, consonant
 }
 
-/// One of the 11 groups the anonymiser collapses the 26 letters into:
-/// `EIO` `U` `T` `QPY` `WR` · `A` `SDFHL` `GJK` · `N` `ZXVB` `CM`.
+/// One of the 8 groups the anonymiser collapses the 26 letters into:
+/// `EIOU` `QPY` `TWR` · `A` `SDFHL` `GJK` · `ZXVB` `NCM`.
+///
+/// `A` is the one group that is a single letter: it is the only vowel on the home row, so joining
+/// any other group would mix rows or mix vowels with consonants and break the game's letter
+/// conditions. It stays, and the privacy page says so.
 ///
 /// The grouping is chosen so that every letter condition the game has survives anonymity: each
 /// group lies wholly on one `KeyboardRow` and spells one `VowelClass`, so both `row` and
@@ -33,24 +37,21 @@ public nonisolated enum VowelClass: String, Sendable {
 /// row condition, a vowel/consonant condition, or a literal set that covers whole groups — which
 /// is why no item, foe or hero rule changes when letters arrive anonymous.
 public nonisolated enum LetterGroup: CaseIterable, Hashable, Sendable {
-    case eio, u, t, qpy, wr
+    case eiou, qpy, twr
     case a, sdfhl, gjk
-    case n, zxvb, cm
+    case zxvb, ncm
 
     /// The letters of the group, in keyboard order.
     public var letters: [Character] {
         switch self {
-        case .eio:   return ["E", "I", "O"]
-        case .u:     return ["U"]
-        case .t:     return ["T"]
+        case .eiou:  return ["E", "I", "O", "U"]
         case .qpy:   return ["Q", "P", "Y"]
-        case .wr:    return ["W", "R"]
+        case .twr:   return ["T", "W", "R"]
         case .a:     return ["A"]
         case .sdfhl: return ["S", "D", "F", "H", "L"]
         case .gjk:   return ["G", "J", "K"]
-        case .n:     return ["N"]
         case .zxvb:  return ["Z", "X", "V", "B"]
-        case .cm:    return ["C", "M"]
+        case .ncm:   return ["N", "C", "M"]
         }
     }
 
@@ -58,17 +59,14 @@ public nonisolated enum LetterGroup: CaseIterable, Hashable, Sendable {
     /// anything else, so a caller never has to guess what to do with a key name or a digit.
     public init?(letter: Character) {
         switch letter {
-        case "E", "I", "O": self = .eio
-        case "U":           self = .u
-        case "T":           self = .t
+        case "E", "I", "O", "U": self = .eiou
         case "Q", "P", "Y": self = .qpy
-        case "W", "R":      self = .wr
+        case "T", "W", "R": self = .twr
         case "A":           self = .a
         case "S", "D", "F", "H", "L": self = .sdfhl
         case "G", "J", "K": self = .gjk
-        case "N":           self = .n
         case "Z", "X", "V", "B": self = .zxvb
-        case "C", "M":      self = .cm
+        case "N", "C", "M": self = .ncm
         default: return nil
         }
     }
