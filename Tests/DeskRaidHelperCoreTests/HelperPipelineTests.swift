@@ -135,6 +135,24 @@ final class HelperPipelineTests: XCTestCase {
         XCTAssertTrue(pipeline.setLetters(true).refused)
     }
 
+    func testManagedBlockSuppressesStrokesAndDoesNotFeedCounts() {
+        var pipeline = HelperPipeline()
+        for _ in 0..<499 { XCTAssertNil(pipeline.reduce(key("E"), from: nil).batch) }
+        pipeline.apply(ManagedKeys(disableLetters: true))
+        for _ in 0..<1_000 {
+            for label in ["A", "E", "Space", "Return"] {
+                XCTAssertEqual(pipeline.reduce(key(label), from: nil), .empty)
+            }
+            XCTAssertEqual(pipeline.reduce(key("Z", .command), from: nil), .empty)
+            XCTAssertEqual(pipeline.reduce(RawStroke(kind: .click(.left), label: nil), from: nil), .empty)
+        }
+        pipeline.apply(ManagedKeys())
+        let output = pipeline.reduce(key("E"), from: nil)
+        XCTAssertNotNil(output.stroke)
+        XCTAssertEqual(output.batch?.letters, ["E": 500],
+                       "blocked input must never appear in a later batch")
+    }
+
     func testTheDefaultListPausesPasswordManagersAndVpns() {
         let pipeline = HelperPipeline()
         for identifier in ["com.1password.1password", "net.mullvad.vpn"] {
