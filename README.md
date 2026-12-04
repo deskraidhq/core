@@ -92,6 +92,8 @@ git clone https://github.com/deskraidhq/core && cd core
 swift test                       # the package and the helper's rules
 Scripts/build-helper-bundle.sh   # assembles and signs Dist/DeskRaidHelper.app
 Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app   # must allow the sandbox and this group only
+swiftc -parse-as-library Scripts/probe-lifecycle.swift -o /tmp/helper-lifecycle
+/tmp/helper-lifecycle Dist/DeskRaidHelper.app # launch, reopen, quit; no input capture
 shasum -a 256 DeskRaidHelper-*.zip   # compare with the .sha256 published beside it
 mise run spec:input              # TLC over the design, including seven deliberately broken variants
 ```
@@ -99,6 +101,25 @@ mise run spec:input              # TLC over the design, including seven delibera
 For a released helper, `codesign -dvvv` should show the DeskRaid team, `codesign -d --entitlements -` should show
 `app-sandbox` and one application group and nothing else, and the SHA-256 of the downloaded zip should match the
 `.sha256` published beside it.
+
+Run the lifecycle probe with no other helper running. It opens the bundle through LaunchServices with
+`--no-capture`, opens it again to check that it answers reopen, and sends the same quit event used by
+System Settings' Quit & Reopen and the game's relaunch path. The helper uses an accessory
+`NSApplication` to dispatch these events alongside the event tap; a bare `CFRunLoopRun` can serve the
+socket while appearing unresponsive to macOS. This probe does not test Input Monitoring consent or
+capture after a late grant; those still need testing with a signed release on a Mac.
+
+Launch arguments apply only when a new helper process starts. Reopening an existing helper ignores
+new arguments: a process started with `--no-capture` stays in channel-only mode even if the game
+opens it again. Quit that helper before returning to normal gameplay. The lifecycle probe quits its
+helper on success and sends a quit event during cleanup after an error.
+
+Before releasing the AppKit lifecycle change, check App Nap with the signed helper in Activity
+Monitor while it is waiting for its Input Monitoring grant, and again while capturing. Verify the
+retry timer and background input still respond with the game hidden. An ad-hoc build that cannot
+access the application-group container cannot validate this path. No permanent activity assertion
+is installed: the current tests do not establish that one is needed. If a capture activity becomes
+necessary, it should allow idle system sleep and end when the corresponding work stops.
 
 ## Build and test
 

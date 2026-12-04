@@ -1,3 +1,4 @@
+import AppKit
 import DeskRaidHelperCore
 import Foundation
 
@@ -21,6 +22,13 @@ func note(_ line: String) {
 
 let arguments = Set(CommandLine.arguments.dropFirst())
 let capture = !arguments.contains("--no-capture")
+
+// LaunchServices and System Settings send open/quit Apple events to this bundle. A bare
+// CFRunLoop does not dispatch them, so macOS treats an otherwise healthy helper as hung and
+// cannot perform "Quit & Reopen" after granting Input Monitoring. Keep an AppKit application
+// alive even though the helper has no windows or Dock icon.
+let application = NSApplication.shared
+application.setActivationPolicy(.accessory)
 
 let session = HelperSession(ownWindows: HelperCapture.ownWindowNumbers)
 
@@ -60,8 +68,9 @@ if capture {
         }
     }
 } else {
-    note("capture: off; pass --capture to install the tap (it needs the bundle's Input Monitoring grant)")
+    note("capture: off (--no-capture)")
 }
 
-// The tap installs its sources on the main run loop, and the channel runs on its own threads.
-CFRunLoopRun()
+// AppKit dispatches lifecycle events and the tap's main-run-loop sources; the channel uses its
+// own threads. In particular, NSRunningApplication.terminate() now receives a quit reply.
+application.run()
