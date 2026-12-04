@@ -20,7 +20,9 @@ enum HelperCapture {
     /// app the prompt belongs to the app's own permission UI; the helper is the bundle that has to
     /// be switched on, so it is the bundle that asks. macOS shows the prompt once and never repeats
     /// an answered one, so the first `--capture` run is what puts DeskRaidHelper in the list (S0.1
-    /// measured the row it writes). `main.swift` retries the tap every 2 s until the grant arrives.
+    /// measured the row it writes). `main.swift` retries the tap every 2 s, but on hardware (BossRush
+    /// build 74) a grant given after launch did not reach the running process: the game replaces the
+    /// helper with a new one, which is what makes a late grant take effect.
     nonisolated static func requestGrant() -> Bool {
         CGRequestListenEventAccess()
     }
@@ -30,7 +32,10 @@ enum HelperCapture {
     /// rather than exiting — the app shows that state and the player can still turn the switch on.
     @MainActor
     static func start(session: HelperSession, channel: HelperChannel) -> Bool {
-        let monitor = KeyboardInputMonitor(isAppActive: isFrontmost, isOwnWindow: ownWindow(at:))
+        // Never "active": the helper has no window to type into, so a key is never the helper's own.
+        // Since the helper is an AppKit application it can be made frontmost (`open` without
+        // `-g`, System Settings' Quit & Reopen); asking `isFrontmost` here would then drop every key.
+        let monitor = KeyboardInputMonitor(isAppActive: { false }, isOwnWindow: ownWindow(at:))
         let deliver: (InputStroke) -> Void = { stroke in
             channel.broadcast(session.record(RawStroke(stroke), from: frontmostBundleIdentifier()))
         }
@@ -39,11 +44,6 @@ enum HelperCapture {
         monitor.onGesture = deliver
         Self.monitor = monitor
         return monitor.start()
-    }
-
-    /// The helper's answer to `NSApp.isActive`: is the frontmost application this process.
-    nonisolated static func isFrontmost() -> Bool {
-        NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid()
     }
 
     /// The app the stroke was typed into. `nil` for no frontmost application, which `PauseList`

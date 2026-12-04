@@ -94,6 +94,7 @@ Scripts/build-helper-bundle.sh   # assembles and signs Dist/DeskRaidHelper.app
 Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app   # must allow the sandbox and this group only
 swiftc -parse-as-library Scripts/probe-lifecycle.swift -o /tmp/helper-lifecycle
 /tmp/helper-lifecycle Dist/DeskRaidHelper.app # launch, reopen, quit; no input capture
+/tmp/helper-lifecycle --capture Dist/DeskRaidHelper.app # the same with the tap; needs the grant
 shasum -a 256 DeskRaidHelper-*.zip   # compare with the .sha256 published beside it
 mise run spec:input              # TLC over the design, including seven deliberately broken variants
 ```
@@ -102,24 +103,40 @@ For a released helper, `codesign -dvvv` should show the DeskRaid team, `codesign
 `app-sandbox` and one application group and nothing else, and the SHA-256 of the downloaded zip should match the
 `.sha256` published beside it.
 
-Run the lifecycle probe with no other helper running. It opens the bundle through LaunchServices with
-`--no-capture`, opens it again to check that it answers reopen, and sends the same quit event used by
-System Settings' Quit & Reopen and the game's relaunch path. The helper uses an accessory
-`NSApplication` to dispatch these events alongside the event tap; a bare `CFRunLoopRun` can serve the
-socket while appearing unresponsive to macOS. This probe does not test Input Monitoring consent or
-capture after a late grant; those still need testing with a signed release on a Mac.
+Run the lifecycle probe with no other helper running, and DeskRaid closed (it starts its own). It
+opens the bundle through LaunchServices, opens it again to check that it answers reopen, and sends
+the same quit event used by System Settings' Quit & Reopen and the game's relaunch path. The helper
+uses an accessory `NSApplication` to dispatch these events alongside the event tap; a bare
+`CFRunLoopRun` can serve the socket while appearing unresponsive to macOS. The bundle must be signed
+for the DeskRaid team (Apple Development or Developer ID): an ad-hoc helper cannot open its
+application-group container and exits at startup. If LaunchServices answers with a helper from
+another path (the game's embedded one), the probe stops and leaves that helper running.
+
+Without `--capture` the probe passes `--no-capture` and captures nothing. With `--capture` it opens
+the helper as `open` does, activated and without arguments, then reads the helper's first status
+line from its socket and requires `tapRunning: true`; it needs the bundle's Input Monitoring grant.
+It checks that the tap is installed under `NSApplication.run()`, not that keys reach the game: type
+in another app with the game hidden and watch the strokes arrive.
+
+Being an AppKit application, the helper can become the frontmost app (`open` without `-g`, Quit &
+Reopen). It has no window to type into, so it never treats itself as the active app: keys are
+captured whichever app is in front, including the helper.
 
 Launch arguments apply only when a new helper process starts. Reopening an existing helper ignores
 new arguments: a process started with `--no-capture` stays in channel-only mode even if the game
 opens it again. Quit that helper before returning to normal gameplay. The lifecycle probe quits its
 helper on success and sends a quit event during cleanup after an error.
 
-Before releasing the AppKit lifecycle change, check App Nap with the signed helper in Activity
-Monitor while it is waiting for its Input Monitoring grant, and again while capturing. Verify the
-retry timer and background input still respond with the game hidden. An ad-hoc build that cannot
-access the application-group container cannot validate this path. No permanent activity assertion
-is installed: the current tests do not establish that one is needed. If a capture activity becomes
-necessary, it should allow idle system sleep and end when the corresponding work stops.
+A windowless AppKit application is what App Nap throttles, and a throttled main run loop serves the
+tap late enough for macOS to disable it. When it captures, the helper therefore holds a
+user-initiated activity for its whole life (`userInitiatedAllowingIdleSystemSleep`: no App Nap, idle
+system sleep still allowed); `--no-capture` holds none. Before releasing, check with the signed
+helper that Activity Monitor's App Nap column reads "No" while capturing and while it waits for the
+grant.
+
+A grant given while the helper runs is retried every 2 s, but on hardware (BossRush build 74) it did
+not reach the running process: the game quits the helper and opens a new one, which is the path that
+makes a late grant work and the reason the helper must answer quit.
 
 ## Build and test
 
