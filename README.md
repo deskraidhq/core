@@ -92,6 +92,8 @@ git clone https://github.com/deskraidhq/core && cd core
 swift test                       # the package and the helper's rules
 Scripts/build-helper-bundle.sh   # assembles and signs Dist/DeskRaidHelper.app
 Scripts/check-entitlements.sh "" Dist/DeskRaidHelper.app   # must allow the sandbox and this group only
+swiftc -parse-as-library Scripts/probe-lifecycle.swift -o /tmp/helper-lifecycle
+/tmp/helper-lifecycle Dist/DeskRaidHelper.app # launch, reopen, quit; no input capture
 shasum -a 256 DeskRaidHelper-*.zip   # compare with the .sha256 published beside it
 mise run spec:input              # TLC over the design, including seven deliberately broken variants
 ```
@@ -99,6 +101,13 @@ mise run spec:input              # TLC over the design, including seven delibera
 For a released helper, `codesign -dvvv` should show the DeskRaid team, `codesign -d --entitlements -` should show
 `app-sandbox` and one application group and nothing else, and the SHA-256 of the downloaded zip should match the
 `.sha256` published beside it.
+
+Run the lifecycle probe with no other helper running. It opens the bundle through LaunchServices with
+`--no-capture`, opens it again to check that it answers reopen, and sends the same quit event used by
+System Settings' Quit & Reopen and the game's relaunch path. The helper uses an accessory
+`NSApplication` to dispatch these events alongside the event tap; a bare `CFRunLoopRun` can serve the
+socket while appearing unresponsive to macOS. This probe does not test Input Monitoring consent or
+capture after a late grant; those still need testing with a signed release on a Mac.
 
 ## Build and test
 
