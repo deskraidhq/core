@@ -4,18 +4,17 @@ import Foundation
 /// (`Docs/InputPrivacy.md`, "The helper protocol").
 ///
 /// `off` is not "the helper is off": the tap still runs and still delivers reduced strokes, with
-/// every letter collapsed to its group's representative. `mdmBlocked` is the same payload with the
-/// letter switch forced off. Only `paused` stops delivery.
+/// every letter collapsed to its group's representative. `mdmBlocked` stops delivery, including
+/// count batches, so a forced `DisableLetters` cannot leak letter-derived data.
 public nonisolated enum HelperMode: String, CaseIterable, Codable, Equatable, Sendable {
     case off
     case on
     case paused
     case mdmBlocked
 
-    /// Whether the helper delivers events in this mode. A paused helper delivers nothing; an
-    /// `off` or `mdmBlocked` helper delivers the same anonymous strokes as `on` (the difference is
-    /// which setting the app is allowed to hold, not what the helper can send).
-    public var acceptsEvents: Bool { self != .paused }
+    /// A managed block pauses all delivery, just like a disconnected helper. This includes
+    /// pointer input: the policy intentionally stops the whole capture pipeline.
+    public var acceptsEvents: Bool { self == .off || self == .on }
 }
 
 /// The letter-switch state machine: the player's request, the whole-helper pause, and a managed

@@ -94,10 +94,7 @@ final class HelperSessionTests: XCTestCase {
         XCTAssertEqual(statusMode(session), .mdmBlocked)
 
         let delivered = session.record(key("A"), from: "com.apple.Terminal")
-        XCTAssertEqual(delivered.count, 1, "a block changes the setting, not the delivery")
-        guard case .stroke = delivered[0] else {
-            return XCTFail("a blocked helper still sends reduced strokes, got \(delivered)")
-        }
+        XCTAssertTrue(delivered.isEmpty, "DisableLetters suppresses letter-derived payloads")
     }
 
     func testABlockThatLiftsWithAClientConnectedLeavesTheHelperDelivering() {
