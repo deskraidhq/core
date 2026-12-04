@@ -109,6 +109,18 @@ System Settings' Quit & Reopen and the game's relaunch path. The helper uses an 
 socket while appearing unresponsive to macOS. This probe does not test Input Monitoring consent or
 capture after a late grant; those still need testing with a signed release on a Mac.
 
+Launch arguments apply only when a new helper process starts. Reopening an existing helper ignores
+new arguments: a process started with `--no-capture` stays in channel-only mode even if the game
+opens it again. Quit that helper before returning to normal gameplay. The lifecycle probe quits its
+helper on success and sends a quit event during cleanup after an error.
+
+Before releasing the AppKit lifecycle change, check App Nap with the signed helper in Activity
+Monitor while it is waiting for its Input Monitoring grant, and again while capturing. Verify the
+retry timer and background input still respond with the game hidden. An ad-hoc build that cannot
+access the application-group container cannot validate this path. No permanent activity assertion
+is installed: the current tests do not establish that one is needed. If a capture activity becomes
+necessary, it should allow idle system sleep and end when the corresponding work stops.
+
 ## Build and test
 
 ```sh
