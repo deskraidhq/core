@@ -47,7 +47,7 @@
             <dict>
               <key>mcx_preference_settings</key>
               <dict>
-                <!-- true: the game never receives a letter, and the switch cannot turn it back on. -->
+                <!-- true: pause all stroke and count delivery; blocked presses never enter later batches. -->
                 <key>DisableLetters</key><true/>
                 <!-- Bundle identifiers whose keystrokes the helper drops. Defaults already cover
                      password managers and VPN clients; a forced list replaces the player's. -->

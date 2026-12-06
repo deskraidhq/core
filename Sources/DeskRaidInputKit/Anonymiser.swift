@@ -25,13 +25,9 @@ public nonisolated struct Anonymiser {
 
     /// Letter strokes per block, a block being the unit one representative mapping covers.
     ///
-    /// The length is a free choice — the rule only says the mapping changes when a block
-    /// completes — and 64 is short on purpose. The mapping is the only thread tying a
-    /// representative back to a letter, and a window of collapsed text is what a solver scores
-    /// against English: a few dozen letters of it is comfortable for an n-gram attack, a handful
-    /// is not. Shorter costs nothing, because a reshuffle is 8 weighted draws and no game rule
-    /// reads a representative as anything but its group. At an ordinary typing speed a block
-    /// turns over about every 20 seconds.
+    /// A reshuffle changes representatives, not the fixed letter partition. Each representative
+    /// still identifies its group, so this is a relabelled substitution and does not reset a
+    /// decoder's knowledge of the group stream, word boundaries or timing.
     public static let blockLength = 64
 
     /// The label a digit is shown as.

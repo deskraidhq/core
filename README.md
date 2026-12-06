@@ -47,7 +47,7 @@ set, and what a caller can obtain is reduced data.
 
   | Key | Effect | Notes |
   |---|---|---|
-  | `DisableLetters` | `true` forces the game to never receive a letter; the player's switch cannot override it | the managed block wins over any request, checked in `spec/InputPrivacy.tla` (`MdmPrecedence`) and measured on a real profile |
+  | `DisableLetters` | `true` pauses all stroke and count-batch delivery, including pointer input; blocked presses do not enter later batches | the managed block wins over the player's switch; status and pause-list requests remain available |
   | `PausedApps` | bundle identifiers whose keystrokes the helper drops | a forced list replaces the player's list; terminals are deliberately not paused by default |
 
 Replace the organisation and identifier values, sign the profile with your MDM's certificate, and deliver it
