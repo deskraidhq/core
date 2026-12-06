@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # This standalone probe is not part of the SwiftPM targets.
+      - name: Typecheck the lifecycle probe
+        run: swiftc -parse-as-library -typecheck Scripts/probe-lifecycle.swift
+
       - name: Build
         run: swift build --package-path .
 
