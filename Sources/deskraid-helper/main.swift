@@ -73,4 +73,41 @@ if capture {
 
 // AppKit dispatches lifecycle events and the tap's main-run-loop sources; the channel uses its
 // own threads. In particular, NSRunningApplication.terminate() now receives a quit reply.
+
+// The helper belongs to the DeskRaid that holds it (`DeskRaid.app/Contents/Helpers/DeskRaidHelper.app`)
+// and ends with it: a helper that outlived its app would keep reading every key with nothing to
+// count them, and after an update it would be the stale process the new app has to replace. A copy
+// run from anywhere else (the dev build, a probe) has no host and stays up until it is quit.
+//
+// The host is found by its path among the running applications: a sandboxed app's launch arguments
+// never reach the helper, and its Info.plist is not always readable from here.
+if let host = HelperHost.url(ofHostOf: Bundle.main.bundleURL) {
+    // The app starts the helper, so it is running; if it is not, it quit between the two.
+    guard let hostApp = NSWorkspace.shared.runningApplications.first(where: {
+        $0.bundleURL?.resolvingSymlinksInPath() == host
+    }) else {
+        note("host \(host.lastPathComponent) is not running; exiting")
+        exit(0)
+    }
+    // By process id, polled: a terminated application no longer reports its bundle, and
+    // `didTerminateApplicationNotification` does not reach this sandboxed helper (watched).
+    let hostPID = hostApp.processIdentifier
+    Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+        guard NSRunningApplication(processIdentifier: hostPID)?.isTerminated ?? true else { return }
+        note("host \(host.lastPathComponent) quit; exiting")
+        exit(0)
+    }
+}
 application.run()
+
+enum HelperHost {
+    /// The app this helper is embedded in, or nil when it is not embedded.
+    static func url(ofHostOf helper: URL) -> URL? {
+        let helpers = helper.resolvingSymlinksInPath().deletingLastPathComponent()
+        let contents = helpers.deletingLastPathComponent()
+        let host = contents.deletingLastPathComponent()
+        guard helpers.lastPathComponent == "Helpers", contents.lastPathComponent == "Contents",
+              host.pathExtension == "app" else { return nil }
+        return host
+    }
+}
